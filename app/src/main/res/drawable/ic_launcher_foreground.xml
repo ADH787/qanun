@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A clean qanun course: three strings widening like the instrument's
+         body, and one pulled mandal glowing gold on the middle course. -->
+    <path
+        android:strokeColor="#F2EFE7"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M36,40 L72,40" />
+    <path
+        android:strokeColor="#F2EFE7"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M32,54 L76,54" />
+    <path
+        android:strokeColor="#F2EFE7"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M28,68 L80,68" />
+    <!-- the pulled mandal: gold dot with a soft ring -->
+    <path
+        android:strokeColor="#E3C67B"
+        android:strokeWidth="2.4"
+        android:strokeAlpha="0.55"
+        android:pathData="M55.5,54 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0" />
+    <path
+        android:fillColor="#E3C67B"
+        android:pathData="M59,54 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+</vector>

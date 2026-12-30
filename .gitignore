@@ -1,0 +1,24 @@
+# Android / Gradle build output
+build/
+app/build/
+.gradle/
+.kotlin/
+*.iml
+.idea/
+local.properties
+
+# Signed / built APKs (published as GitHub release assets)
+*.apk
+*.aab
+
+# Keystores and secrets
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pem
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
