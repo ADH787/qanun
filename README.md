@@ -11,9 +11,9 @@ The interface follows the ii-tools / Download Navi Expressive design language: G
 
 - **Tuner** — always-listening live YIN pitch detection, cents gauge, rolling cents graph, A4 tuning reference (415–466 Hz), and open-string reference tones for Qanun (26 courses), Oud (test) and Guitar (test).
 - **Metronome** — tempo 30–260 BPM, tap tempo, time signatures, accents, subdivisions and count-in.
-- **Maqams & scales** — 23 Arabic maqams and 15 Western scales, ajnas, scale notes with playback, and the 26-course qanun mandal map (104 mandals, four per course, natural at two pulled). Experimental oud fretless quarter-tone fingerboard and guitar 12-TET fingerboard maps.
+- **Maqams & scales** — 23 Arabic maqams and 15 Western scales, ajnas, scale notes with playback, and the 26-course qanun mandal map (104 mandals, four per course, natural at two pulled). Experimental oud fretless quarter-tone fingerboard map and guitar tablature with ½ quarter-tone bends.
 - **Library** — built-in public-domain and original melodies with staff engraving and playback, a composer with quarter tones, and WAV audio → notation with MusicXML/MIDI export.
-- **Practice** — staff-reading flashcards (tap or play answer with pitch detection), ear training (intervals, scales/maqams, chords, notes), and private waveform recordings.
+- **Practice** — staff-reading flashcards (tap or play answer with pitch detection; play-answer requires a clear, steady note held for ~1.2 s), ear training (intervals, scales/maqams, chords, notes), and private waveform recordings.
 - **Themes** — System / Light / Dark / AMOLED, Material You dynamic colour toggle.
 - **Languages** — English and Arabic, full RTL layout and complete translation of the interface, maqam/scale descriptions, scores, quizzes and errors. The Arabic UI uses Marhey; the launcher name is قانون on Arabic devices.
 

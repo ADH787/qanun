@@ -58,6 +58,9 @@ import com.qanunnative.app.ui.components.ExpressiveCard
 import com.qanunnative.app.ui.components.FilterPill
 import com.qanunnative.app.ui.components.FilledPill
 import com.qanunnative.app.ui.components.FretboardDiagram
+import com.qanunnative.app.ui.components.GuitarTab
+import com.qanunnative.app.ui.components.guitarFretLabel
+import com.qanunnative.app.ui.components.guitarTabPositionFor
 import com.qanunnative.app.ui.components.GroupHeader
 import com.qanunnative.app.ui.components.InfoCard
 import com.qanunnative.app.ui.components.Ornament
@@ -87,6 +90,7 @@ fun MaqamsScreen(
     var detailOpen by remember { mutableStateOf(false) }
     var selectedCourse by remember { mutableStateOf(-1) }
     var selectedFret by remember { mutableStateOf<Double?>(null) }
+    var selectedTabIndex by remember { mutableStateOf(-1) }
     val selected = Theory.scaleById(selectedId) ?: Theory.maqams.first()
     val notation = prefs.notation
     val notes = remember(selected.id, notation, prefs.a4, AppLang.code) {
@@ -102,6 +106,7 @@ fun MaqamsScreen(
     LaunchedEffect(selected.id) {
         selectedCourse = -1
         selectedFret = null
+        selectedTabIndex = -1
         tones.stop()
     }
     BackHandler(enabled = detailOpen) { detailOpen = false }
@@ -131,8 +136,10 @@ fun MaqamsScreen(
                 highlighted = highlighted,
                 selectedCourse = selectedCourse,
                 selectedFret = selectedFret,
+                selectedTabIndex = selectedTabIndex,
                 onSelectCourse = { selectedCourse = it },
                 onSelectFret = { selectedFret = it },
+                onSelectTab = { selectedTabIndex = it },
                 onBack = { detailOpen = false },
                 onMessage = onMessage,
             )
@@ -396,8 +403,10 @@ private fun MaqamDetailPage(
     highlighted: Set<Double>,
     selectedCourse: Int,
     selectedFret: Double?,
+    selectedTabIndex: Int,
     onSelectCourse: (Int) -> Unit,
     onSelectFret: (Double?) -> Unit,
+    onSelectTab: (Int) -> Unit,
     onBack: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
@@ -616,7 +625,7 @@ private fun MaqamDetailPage(
             title = when (instrument) {
                 Theory.Instrument.QANUN -> tr("Qanun mandal map", "خريطة مندلات القانون")
                 Theory.Instrument.OUD -> tr("Oud fingerboard · test", "لوحة أنامل العود · تجريبي")
-                Theory.Instrument.GUITAR -> tr("Guitar fingerboard · test", "لوحة أنامل الجيتار · تجريبي")
+                Theory.Instrument.GUITAR -> tr("Guitar tab · test", "تاب الجيتار · تجريبي")
             },
             subtitle = when (instrument) {
                 Theory.Instrument.QANUN -> tr(
@@ -629,14 +638,14 @@ private fun MaqamDetailPage(
                     "خريطة بلا دساتين · النقاط المجوّفة أرباع أصوات بين المواضع"
                 )
                 Theory.Instrument.GUITAR -> tr(
-                    "Standard tuning · 12-TET frets, quarter tones fall between frets",
-                    "دوزان قياسي · دساتين 12-نصف-تونة، وأرباع الأصوات تقع بينها"
+                    "Standard tuning E A D G B E · ½ marks a quarter-tone bend between frets",
+                    "دوزان قياسي E A D G B E · ½ تعني ربع صوت منحنٍ بين الدساتين"
                 )
             },
         )
         Spacer(Modifier.height(8.dp))
-        if (instrument == Theory.Instrument.QANUN) {
-            QanunDiagram(
+        when (instrument) {
+            Theory.Instrument.QANUN -> QanunDiagram(
                 lifted = lifted,
                 leverStates = levers,
                 highlightPitchClasses = highlighted,
@@ -654,8 +663,7 @@ private fun MaqamDetailPage(
                     )
                 },
             )
-        } else {
-            InfoCard(container = cs.surfaceContainerLow) {
+            Theory.Instrument.OUD -> InfoCard(container = cs.surfaceContainerLow) {
                 Column {
                     FretboardDiagram(
                         instrument = instrument,
@@ -685,6 +693,45 @@ private fun MaqamDetailPage(
                     }
                 }
             }
+            Theory.Instrument.GUITAR -> InfoCard(container = cs.surfaceContainerLow) {
+                Column {
+                    GuitarTab(
+                        notes = notes,
+                        selectedIndex = selectedTabIndex,
+                        onPlay = { index, tabNote ->
+                            onSelectTab(index)
+                            onSelectFret(tabNote.midi)
+                            tones.playTone(tabNote.midi, 800)
+                            onMessage(
+                                tr(
+                                    "%s · string %s, fret %s · %s",
+                                    "%s · وتر %s، الدسّانة %s · %s",
+                                    fractionalNoteLabel(tabNote.midi, prefs.notation),
+                                    tabNote.stringLabel,
+                                    guitarFretLabel(tabNote.fret),
+                                    Theory.formatHz(Theory.frequencyForMidi(tabNote.midi, prefs.a4.toDouble())),
+                                )
+                            )
+                        },
+                    )
+                    selectedFret?.let { pitch ->
+                        val pos = guitarTabPositionFor(pitch)
+                        Text(
+                            tr(
+                                "Last note: %s · string %s, fret %s · %s",
+                                "آخر نغمة: %s · وتر %s، الدسّانة %s · %s",
+                                fractionalNoteLabel(pitch, prefs.notation),
+                                pos.stringLabel,
+                                guitarFretLabel(pos.fret),
+                                Theory.formatHz(Theory.frequencyForMidi(pitch, prefs.a4.toDouble())),
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = cs.primary,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -698,8 +745,8 @@ private fun MaqamDetailPage(
                     "خريطة العود التجريبية: الدوزان المفتوح دو2 فا2 لا2 ري3 صول3 دو4. العود بلا دساتين، لذا تقع درجات ربع الصوت في منتصف المسافة بين المواضع بنقاط مجوّفة. اضغط على أي نقطة لسماعها."
                 )
                 Theory.Instrument.GUITAR -> tr(
-                    "Guitar test map: standard tuning E2 A2 D3 G3 B3 E4, frets 0–12. Guitar frets are equal-tempered semitones, so quarter-tone degrees of Arabic maqams fall between frets and are not shown as separate positions. Tap any dot to hear it.",
-                    "خريطة الجيتار التجريبية: الدوزان القياسي مي2 لا2 ري3 صول3 سي3 مي4، الدساتين 0–12. دساتين الجيتار أنصاف ألحان معدّلة، لذا تقع درجات ربع الصوت في المقامات العربية بين الدساتين ولا تظهر كمواضع منفصلة. اضغط على أي نقطة لسماعها."
+                    "Guitar tab (test): standard tuning E2 A2 D3 G3 B3 E4, high e on top. Each number is the fret to play on that string; ½ marks a quarter-tone between frets (bend or slide the note), so Arabic maqam quarter tones stay readable on the 12-TET guitar. Tap a number to hear it.",
+                    "تاب الجيتار (تجريبي): الدوزان القياسي مي2 لا2 ري3 صول3 سي3 مي4، والوتر الحاد e في الأعلى. كل رقم هو الدسّانة التي تُعزف على ذلك الوتر؛ و½ تعني ربع صوت بين الدساتين (كسر أو انزلاق للنغمة)، لتبقى أرباع أصوات المقامات العربية مقروءة على الجيتار ذي الاثني عشر نصف تون. اضغط على أي رقم لسماعه."
                 )
             },
             style = MaterialTheme.typography.labelSmall,

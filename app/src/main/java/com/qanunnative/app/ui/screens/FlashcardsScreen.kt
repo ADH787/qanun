@@ -30,7 +30,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -66,6 +68,8 @@ import com.qanunnative.app.ui.theme.Symbol
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
+private const val ANSWER_HOLD_MS = 1200L
+
 @Composable
 fun FlashcardsScreen(
     prefs: QanunPrefs,
@@ -88,6 +92,10 @@ fun FlashcardsScreen(
     var micListening by remember { mutableStateOf(false) }
     var micMidi by remember { mutableStateOf<Int?>(null) }
     var micFreq by remember { mutableStateOf(0.0) }
+    var micCandidatePc by remember { mutableIntStateOf(-1) }
+    var micCandidateSince by remember { mutableLongStateOf(0L) }
+    var micProgress by remember { mutableFloatStateOf(0f) }
+    var micMissFrames by remember { mutableIntStateOf(0) }
     var denied by remember { mutableStateOf(false) }
     var permissionInFlight by remember { mutableStateOf(false) }
 
@@ -96,16 +104,49 @@ fun FlashcardsScreen(
         val others = Theory.letterNames.filter { it != correctLetter }.shuffled().take(3)
         (others + correctLetter).shuffled()
     }
+    fun clearMicReading() {
+        micMidi = null
+        micFreq = 0.0
+        micCandidatePc = -1
+        micCandidateSince = 0L
+        micProgress = 0f
+        micMissFrames = 0
+    }
+
     val micEngine = remember {
         TunerEngine { frame ->
             if (micListening) {
-                val reading = Theory.tunerReading(frame.frequency, prefs.a4.toDouble(), prefs.notation)
-                if (reading.valid) {
-                    micMidi = reading.midi
-                    micFreq = reading.freq
-                } else if (frame.level < 0.0015) {
-                    micMidi = null
-                    micFreq = 0.0
+                // "Play answer" only listens to a clear, confident pitch; quiet
+                // room noise and short transients are ignored.
+                val usable = frame.frequency > 0.0 && frame.clarity >= 0.55 && frame.level >= 0.0045
+                if (usable) {
+                    val reading = Theory.tunerReading(frame.frequency, prefs.a4.toDouble(), prefs.notation)
+                    if (reading.valid) {
+                        micMissFrames = 0
+                        val pc = ((reading.midi % 12) + 12) % 12
+                        val now = System.currentTimeMillis()
+                        if (pc != micCandidatePc) {
+                            micCandidatePc = pc
+                            micCandidateSince = now
+                            micProgress = 0f
+                        } else {
+                            val held = (now - micCandidateSince).coerceAtLeast(0L)
+                            micProgress = (held.toFloat() / ANSWER_HOLD_MS.toFloat()).coerceIn(0f, 1f)
+                        }
+                        micMidi = reading.midi
+                        micFreq = reading.freq
+                    } else {
+                        micMissFrames++
+                        if (micMissFrames >= 3) clearMicReading()
+                    }
+                } else {
+                    micMissFrames++
+                    if (micMissFrames >= 2) {
+                        clearMicReading()
+                    } else if (frame.level < 0.0015) {
+                        micMidi = null
+                        micFreq = 0.0
+                    }
                 }
             }
         }
@@ -132,7 +173,7 @@ fun FlashcardsScreen(
             return
         }
         if (micEngine.start()) {
-            micMidi = null
+            clearMicReading()
             micListening = true
             denied = false
         }
@@ -141,7 +182,7 @@ fun FlashcardsScreen(
     fun stopMic() {
         micEngine.stop()
         micListening = false
-        micFreq = 0.0
+        clearMicReading()
     }
 
     fun grade(pickedPc: Int) {
@@ -174,17 +215,19 @@ fun FlashcardsScreen(
         answered = false
         wasCorrect = null
         pickedLetter = null
-        micMidi = null
-        micFreq = 0.0
+        clearMicReading()
         tones.stop()
     }
 
-    LaunchedEffect(micMidi, answered, answerMode, micListening) {
-        val detected = micMidi
-        if (answerMode == "Play answer" && micListening && !answered && detected != null) {
-            delay(450)
-            if (!answered) {
-                val pc = ((detected % 12) + 12) % 12
+    // The answer only counts after a clear pitch is held steadily for
+    // ANSWER_HOLD_MS; changing notes or silence cancels the timer.
+    LaunchedEffect(micCandidatePc, micCandidateSince, answerMode, micListening, answered) {
+        val pc = micCandidatePc
+        if (answerMode == "Play answer" && micListening && !answered && pc >= 0) {
+            val elapsed = System.currentTimeMillis() - micCandidateSince
+            val remaining = (ANSWER_HOLD_MS - elapsed).coerceAtLeast(0L)
+            if (remaining > 0) delay(remaining)
+            if (!answered && micListening && answerMode == "Play answer" && micCandidatePc == pc) {
                 grade(pc)
             }
         }
@@ -215,7 +258,7 @@ fun FlashcardsScreen(
             if (event == Lifecycle.Event.ON_STOP) {
                 micEngine.stop()
                 micListening = false
-                micFreq = 0.0
+                clearMicReading()
                 tones.stop()
             } else if (event == Lifecycle.Event.ON_START && liveAnswerMode == "Play answer" && !liveAnswered) {
                 startMic()
@@ -391,31 +434,66 @@ fun FlashcardsScreen(
                                 val reading = if (micFreq > 0) Theory.tunerReading(
                                     micFreq, prefs.a4.toDouble(), prefs.notation
                                 ) else Theory.TunerReading()
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        Modifier
-                                            .size(8.dp)
-                                            .background(
-                                                if (micListening) cs.primary else cs.outline,
-                                                CircleShape,
-                                            ),
-                                    )
-                                    Spacer(Modifier.width(7.dp))
-                                    Text(
-                                        if (reading.valid) {
-                                            tr(
-                                                "Hearing %s%s · %s",
-                                                "أسمع %s%s · %s",
-                                                reading.label, reading.octave.toString(), Theory.formatHz(reading.freq),
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            Modifier
+                                                .size(8.dp)
+                                                .background(
+                                                    if (micListening) cs.primary else cs.outline,
+                                                    CircleShape,
+                                                ),
+                                        )
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(
+                                            if (reading.valid && micCandidatePc >= 0) {
+                                                tr(
+                                                    "Hearing %s%s · hold to answer…",
+                                                    "أسمع %s%s · ثبّت النغمة للجواب…",
+                                                    reading.label, reading.octave.toString(),
+                                                )
+                                            } else if (reading.valid) {
+                                                tr(
+                                                    "Hearing %s%s · %s",
+                                                    "أسمع %s%s · %s",
+                                                    reading.label, reading.octave.toString(), Theory.formatHz(reading.freq),
+                                                )
+                                            } else if (micListening) {
+                                                tr("Mic live — play a steady note", "الميكروفون يعمل — اعزف نغمة ثابتة")
+                                            } else {
+                                                tr("Preparing the microphone…", "جارٍ تجهيز الميكروفون…")
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = cs.primary,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                    if (micListening && micCandidatePc >= 0 && !answered) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 24.dp)
+                                                .height(6.dp)
+                                                .background(cs.surfaceContainerHigh, CircleShape),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(micProgress.coerceIn(0f, 1f))
+                                                    .height(6.dp)
+                                                    .background(cs.primary, CircleShape),
                                             )
-                                        } else if (micListening) {
-                                            tr("Mic live — play the note", "الميكروفون يعمل — اعزف النوتة")
-                                        } else {
-                                            tr("Preparing the microphone…", "جارٍ تجهيز الميكروفون…")
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = cs.primary,
-                                    )
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            tr("Hold a clear note for about a second", "اثبت على نغمة واضحة نحو ثانية"),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = cs.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
