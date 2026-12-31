@@ -68,7 +68,14 @@ import com.qanunnative.app.ui.theme.Symbol
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-private const val ANSWER_HOLD_MS = 1200L
+private fun answerClarityGate(prefs: QanunPrefs): Double =
+    0.30 + (1.0 - prefs.micSensitivity / 100.0) * 0.50
+
+private fun answerLevelGate(prefs: QanunPrefs): Double =
+    0.0013 + (1.0 - prefs.micSensitivity / 100.0) * 0.0064
+
+private fun answerHoldMs(prefs: QanunPrefs): Long =
+    (600.0 + (1.0 - prefs.micSensitivity / 100.0) * 1200.0).toLong().coerceIn(600L, 1800L)
 
 @Composable
 fun FlashcardsScreen(
@@ -118,7 +125,9 @@ fun FlashcardsScreen(
             if (micListening) {
                 // "Play answer" only listens to a clear, confident pitch; quiet
                 // room noise and short transients are ignored.
-                val usable = frame.frequency > 0.0 && frame.clarity >= 0.55 && frame.level >= 0.0045
+                val usable = frame.frequency > 0.0 &&
+                    frame.clarity >= answerClarityGate(prefs) &&
+                    frame.level >= answerLevelGate(prefs)
                 if (usable) {
                     val reading = Theory.tunerReading(frame.frequency, prefs.a4.toDouble(), prefs.notation)
                     if (reading.valid) {
@@ -131,7 +140,7 @@ fun FlashcardsScreen(
                             micProgress = 0f
                         } else {
                             val held = (now - micCandidateSince).coerceAtLeast(0L)
-                            micProgress = (held.toFloat() / ANSWER_HOLD_MS.toFloat()).coerceIn(0f, 1f)
+                            micProgress = (held.toFloat() / answerHoldMs(prefs).toFloat()).coerceIn(0f, 1f)
                         }
                         micMidi = reading.midi
                         micFreq = reading.freq
@@ -221,11 +230,11 @@ fun FlashcardsScreen(
 
     // The answer only counts after a clear pitch is held steadily for
     // ANSWER_HOLD_MS; changing notes or silence cancels the timer.
-    LaunchedEffect(micCandidatePc, micCandidateSince, answerMode, micListening, answered) {
+    LaunchedEffect(micCandidatePc, micCandidateSince, answerMode, micListening, answered, prefs.micSensitivity) {
         val pc = micCandidatePc
         if (answerMode == "Play answer" && micListening && !answered && pc >= 0) {
             val elapsed = System.currentTimeMillis() - micCandidateSince
-            val remaining = (ANSWER_HOLD_MS - elapsed).coerceAtLeast(0L)
+            val remaining = (answerHoldMs(prefs) - elapsed).coerceAtLeast(0L)
             if (remaining > 0) delay(remaining)
             if (!answered && micListening && answerMode == "Play answer" && micCandidatePc == pc) {
                 grade(pc)

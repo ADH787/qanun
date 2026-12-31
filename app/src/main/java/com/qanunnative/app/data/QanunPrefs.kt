@@ -35,6 +35,9 @@ class QanunPrefs(context: Context) {
         private set
     var a4 by mutableFloatStateOf(sp.getFloat("a4", 440f))
         private set
+    /** Play-answer microphone sensitivity, 0 (strict) … 100 (loose). */
+    var micSensitivity by mutableFloatStateOf(sp.getFloat("mic_sensitivity", 50f).coerceIn(0f, 100f))
+        private set
     var dynamicColor by mutableStateOf(sp.getBoolean("dynamic_color", true))
         private set
     var themeMode by mutableStateOf(
@@ -77,6 +80,11 @@ class QanunPrefs(context: Context) {
     fun updateA4(value: Float) {
         a4 = value.coerceIn(415f, 466f)
         sp.edit().putFloat("a4", a4).apply()
+    }
+
+    fun updateMicSensitivity(value: Float) {
+        micSensitivity = value.coerceIn(0f, 100f)
+        sp.edit().putFloat("mic_sensitivity", micSensitivity).apply()
     }
 
     fun updateDynamicColor(value: Boolean) {

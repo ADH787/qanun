@@ -108,18 +108,12 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Theory.Instrument.entries.forEach { instrument ->
-                        val icon = when (instrument) {
-                            Theory.Instrument.QANUN -> "piano"
-                            Theory.Instrument.OUD -> "music_note"
-                            Theory.Instrument.GUITAR -> "audiotrack"
-                        }
                         FilterPill(
                             label = if (instrument.isTest) {
                                 tr("${instrument.displayName()} · test", "${instrument.displayName()} · تجريبي")
                             } else instrument.displayName(),
                             selected = prefs.instrument == instrument,
                             onClick = { prefs.updateInstrument(instrument) },
-                            icon = icon,
                         )
                     }
                 }
@@ -144,8 +138,8 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
                                 "دو2 فا2 لا2 ري3 صول3 دو4. يضيف أوتار العود إلى الدوزان وخريطة لوحة أنامل بربع الصوت (نقاط مجوّفة بين الدساتين) في المقامات."
                             )
                             Theory.Instrument.GUITAR -> tr(
-                                "Standard E2 A2 D3 G3 B3 E4. Adds guitar open strings and a 12-TET fingerboard map in Maqams (quarter tones fall between frets).",
-                                "قياسي: مي2 لا2 ري3 صول3 سي3 مي4. يضيف أوتار الجيتار وخريطة لوحة أنامل بتقسيم 12-نصف-تونة في المقامات (الربع تون يقع بين الدساتين)."
+                                "Standard E2 A2 D3 G3 B3 E4. Adds guitar open strings to the tuner and a guitar tablature map in Maqams (½ marks quarter-tone bends).",
+                                "قياسي: مي2 لا2 ري3 صول3 سي3 مي4. يضيف أوتار الجيتار إلى الدوزان وخريطة تابلاتير في المقامات (½ تعني ربع صوت منحنٍ)."
                             )
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -153,6 +147,55 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                 }
+            }
+        }
+
+        // Practice: play-answer microphone sensitivity
+        item { GroupHeader(tr("Practice", "التدريب")) }
+        item {
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("Play-answer sensitivity", "حساسية «اعزف الجواب»"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            tr(
+                                "How readily flashcards accept microphone input when you play the answer.",
+                                "مدى تقبّل البطاقات لصوت الميكروفون عندما تعزف الجواب."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "${prefs.micSensitivity.roundToInt()}%",
+                        style = QType.digits(24.sp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Slider(
+                    value = prefs.micSensitivity,
+                    onValueChange = { prefs.updateMicSensitivity(it) },
+                    valueRange = 0f..100f,
+                    steps = 19,
+                )
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text(tr("Strict · low", "صارمة · منخفضة"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Loose · high", "متسامحة · عالية"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(
+                        "Higher values accept softer, noisier notes and answer after a shorter hold. Lower values require a clearer, longer-held pitch.",
+                        "القيم الأعلى تقبل نغمات أهدأ وأكثر ضجيجاً وتجيب بعد ثبات أقصر. القيم الأدنى تتطلب طبقة أوضح وأطول ثباتاً."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

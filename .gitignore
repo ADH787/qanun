@@ -22,3 +22,7 @@ keystore.properties
 .DS_Store
 Thumbs.db
 *.swp
+
+# Preserved original pre-redesign builds (documented archive)
+!archive/
+!archive/*.apk
