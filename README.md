@@ -2,7 +2,7 @@
 
 Qanun is a Material 3 Expressive Android companion for the qanun (and, as a test feature, the oud and guitar): live tuner, metronome, Arabic maqam theory with a mandal map, sheet-music library, composer, audio-to-notation, flashcards, ear training and recordings — fully in English and Arabic (RTL).
 
-The interface follows the ii-tools / Download Navi Expressive design language: Google Sans Flex for Latin, **Marhey** for Arabic, Material You dynamic colour, tonal hero cards, Material Shapes, and a floating pill navigation bar.
+The interface uses Material 3 Expressive: Google Sans Flex for Latin, **Marhey** for Arabic, Material You dynamic colour, tonal hero cards, Material Shapes, and a floating pill navigation bar.
 
 ![Tuner](docs/screenshots/tuner.png)
 ![Maqams](docs/screenshots/maqams.png)
@@ -65,6 +65,5 @@ JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/Android/Sdk ./gradlew :app:testD
 - **Material Symbols Rounded** — © Google LLC, Apache License 2.0 (subset bundled).
 - **Noto Music** — SIL Open Font License 1.1 (staff clef glyphs).
 - Maqam intervals and ajnas follow the jins-driven model used by <https://github.com/joetessy/qanun>.
-- Design language follows ii-tools and the Download Navi Expressive fork.
 
 Font preview specimens live in [`font-specimens/`](font-specimens/).

@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.sp
 import com.qanunnative.app.R
 
 /*
- * Typeface ported from ii-tools / the Download Navi fork: Google Sans Flex
- * (variable wght / wdth / ROND / slnt) for Latin, and Marhey — the calmer
- * Arabic face chosen from /home/ahmad/fonts — for the Arabic UI.
+ * Typeface: Google Sans Flex (variable wght / wdth / ROND / slnt) for Latin,
+ * and Marhey — the calmer Arabic face chosen from /home/ahmad/fonts — for
+ * the Arabic UI.
  */
 
 private val flexFamilies = HashMap<String, FontFamily>()
@@ -157,7 +157,7 @@ private fun buildTypography(fonts: QFonts, arabicUi: Boolean): Typography {
     )
 }
 
-/** Expressive styles beyond the M3 scale, after ii-tools. */
+/** Expressive styles beyond the M3 scale. */
 object QType {
     @Composable
     fun xwide(size: TextUnit): TextStyle {

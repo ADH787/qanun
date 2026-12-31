@@ -204,10 +204,10 @@ fun QanunApp() {
 }
 
 /**
- * The Download Navi / ii-tools floating pill bar: a tonal capsule with the
- * active destination expanded into a filled pill (icon + label), the other
- * four as quiet icons. Five destinations instead of seven cramped tabs;
- * Tracks, Flashcards and Ear training live together under Practice.
+ * The floating pill bar: a tonal capsule with the active destination
+ * expanded into a filled pill (icon + label), the other four as quiet icons.
+ * Five destinations; Tracks, Flashcards and Ear training live together under
+ * Practice.
  */
 @Composable
 private fun BottomPillBar(

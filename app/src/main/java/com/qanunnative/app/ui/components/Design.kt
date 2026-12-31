@@ -61,7 +61,7 @@ import com.qanunnative.app.i18n.AppLang
 import com.qanunnative.app.ui.theme.QType
 import com.qanunnative.app.ui.theme.Symbol
 
-/** Surface ladder after ii-tools: a step up means "sits on that". */
+/** Surface ladder: a step up means "sits on that". */
 object Layer {
     val page: Color @Composable get() = MaterialTheme.colorScheme.surface
     val pane: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
@@ -69,7 +69,7 @@ object Layer {
     val field: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest
 }
 
-/** Radii from the ii-tools / Download Navi scale. */
+/** Corner radii for the expressive surface scale. */
 object Radius {
     val join = 8.dp
     val row = 24.dp
@@ -385,7 +385,7 @@ fun GroupHeader(text: String, modifier: Modifier = Modifier) {
 
 /**
  * Rows that belong together: one rounded shape, seams rounded a little,
- * like the card lists in ii-tools and the Download Navi fork.
+ * like a grouped card list.
  */
 @Composable
 fun CardGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -458,7 +458,7 @@ fun ToolRow(
     }
 }
 
-/** A switch row: fills with the secondary container while on, ii-tools style. */
+/** A switch row: fills with the secondary container while on. */
 @Composable
 fun SwitchRow(
     title: String,
