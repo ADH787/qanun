@@ -37,6 +37,7 @@ fun QanunDiagram(
     highlightPitchClasses: Set<Double>,
     modifier: Modifier = Modifier,
     selectedIndex: Int = -1,
+    notation: String = "letters",
     onPlay: (Int) -> Unit = {},
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -82,9 +83,9 @@ fun QanunDiagram(
             isAntiAlias = true
             textAlign = if (rtl) android.graphics.Paint.Align.LEFT else android.graphics.Paint.Align.RIGHT
         }
-        val lineLeft = width * 0.14f
+        val lineLeft = width * 0.17f
         val lineRight = width * 0.88f
-        val labelX = width * 0.095f
+        val labelX = width * 0.135f
         val mandalSpanStart = 0.34f
         val mandalSpanWidth = 0.36f
 
@@ -123,8 +124,13 @@ fun QanunDiagram(
                 (activeColor.green * 255).toInt(),
                 (activeColor.blue * 255).toInt(),
             )
+            val courseLabel = Theory.noteLabel(course.letter, alter, notation) + course.octave
+            labelPaint.textSize = min(
+                (if (courseLabel.length > 5) 7.5.dp else 9.5.dp).toPx(),
+                spacing * 0.58f,
+            )
             drawContext.canvas.nativeCanvas.drawText(
-                course.name + Theory.accidentalText(alter),
+                courseLabel,
                 mx(labelX),
                 y + labelPaint.textSize * 0.35f,
                 labelPaint,

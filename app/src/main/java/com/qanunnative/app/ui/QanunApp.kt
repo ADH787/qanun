@@ -5,13 +5,25 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -40,12 +52,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -164,17 +178,8 @@ fun QanunApp() {
 
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbar) },
-                bottomBar = {
-                    if (!settingsOpen) {
-                        BottomPillBar(
-                            tabs = tabs,
-                            selected = pagerState.settledPage,
-                            onSelect = { index ->
-                                scope.launch { pagerState.animateScrollToPage(index) }
-                            },
-                        )
-                    }
+                snackbarHost = {
+                    SnackbarHost(snackbar, modifier = Modifier.padding(bottom = 96.dp))
                 },
             ) { innerPadding ->
                 if (settingsOpen) {
@@ -182,20 +187,35 @@ fun QanunApp() {
                         SettingsScreen(prefs = prefs, onBack = { settingsOpen = false })
                     }
                 } else {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.padding(innerPadding).fillMaxSize(),
-                        beyondViewportPageCount = 0,
-                        key = { it },
-                    ) { page ->
-                        val openSettings = { settingsOpen = true }
-                        when (tabs[page]) {
-                            QanunTab.TUNER -> TunerScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
-                            QanunTab.METRONOME -> MetronomeScreen(audio.metronome, stopSignal, showMessage, openSettings)
-                            QanunTab.MAQAMS -> MaqamsScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
-                            QanunTab.LIBRARY -> LibraryScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
-                            QanunTab.PRACTICE -> PracticeScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                    // Content scrolls underneath the floating pill bar; only the
+                    // status-bar inset pads the pager, so nothing is cut by a
+                    // reserved bar-shaped hole at the bottom.
+                    Box(Modifier.fillMaxSize()) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = innerPadding.calculateTopPadding()),
+                            beyondViewportPageCount = 0,
+                            key = { it },
+                        ) { page ->
+                            val openSettings = { settingsOpen = true }
+                            when (tabs[page]) {
+                                QanunTab.TUNER -> TunerScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                                QanunTab.METRONOME -> MetronomeScreen(audio.metronome, stopSignal, showMessage, openSettings)
+                                QanunTab.MAQAMS -> MaqamsScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                                QanunTab.LIBRARY -> LibraryScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                                QanunTab.PRACTICE -> PracticeScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                            }
                         }
+                        BottomPillBar(
+                            tabs = tabs,
+                            selected = pagerState.settledPage,
+                            onSelect = { index ->
+                                scope.launch { pagerState.animateScrollToPage(index) }
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
                     }
                 }
             }
@@ -214,49 +234,95 @@ private fun BottomPillBar(
     tabs: List<QanunTab>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 3.dp,
-            shadowElevation = 8.dp,
+            tonalElevation = 4.dp,
+            shadowElevation = 10.dp,
         ) {
-            Row(
-                modifier = Modifier.padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    val isSelected = index == selected
-                    Surface(
-                        onClick = { onSelect(index) },
-                        shape = CircleShape,
-                        color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                        contentColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = if (isSelected) 14.dp else 11.dp,
-                                vertical = 11.dp,
-                            ),
-                            verticalAlignment = Alignment.CenterVertically,
+            BoxWithConstraints {
+                val gap = 3.dp
+                val selectedWidth = 128.dp
+                val innerWidth = maxWidth - 16.dp
+                val unselectedWidth = ((innerWidth - gap * (tabs.size - 1) - selectedWidth) / (tabs.size - 1).coerceAtLeast(1))
+                    .coerceIn(44.dp, 56.dp)
+                Row(
+                    modifier = Modifier.padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tabs.forEachIndexed { index, tab ->
+                        val isSelected = index == selected
+                        val width by animateDpAsState(
+                            targetValue = if (isSelected) selectedWidth else unselectedWidth,
+                            animationSpec = spring(dampingRatio = 0.74f, stiffness = 360f),
+                            label = "navWidth$index",
+                        )
+                        val background by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                            else Color.Transparent,
+                            animationSpec = tween(220),
+                            label = "navBackground$index",
+                        )
+                        val foreground by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = tween(220),
+                            label = "navForeground$index",
+                        )
+                        val iconScale by animateFloatAsState(
+                            targetValue = if (isSelected) 1.12f else 1f,
+                            animationSpec = spring(dampingRatio = 0.5f, stiffness = 380f),
+                            label = "navIconScale$index",
+                        )
+                        Surface(
+                            onClick = { onSelect(index) },
+                            shape = CircleShape,
+                            color = background,
+                            contentColor = foreground,
+                            modifier = Modifier.width(width).height(56.dp),
                         ) {
-                            Symbol(tab.icon, size = 22.dp, color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (isSelected) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = tab.navLabel(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Symbol(
+                                    name = tab.icon,
+                                    size = 24.dp,
+                                    color = foreground,
+                                    modifier = Modifier.scale(iconScale),
                                 )
+                                AnimatedVisibility(
+                                    visible = isSelected,
+                                    enter = fadeIn(tween(180)) + expandHorizontally(
+                                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                                        expandFrom = Alignment.Start,
+                                    ),
+                                    exit = fadeOut(tween(120)) + shrinkHorizontally(
+                                        animationSpec = tween(130),
+                                        shrinkTowards = Alignment.Start,
+                                    ),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = tab.navLabel(),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

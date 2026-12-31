@@ -135,7 +135,7 @@ fun MetronomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -204,7 +204,7 @@ fun MetronomeScreen(
                         if (engineState.playing) {
                             Box(
                                 Modifier
-                                    .size(98.dp)
+                                    .size(108.dp)
                                     .scale(pulseScale)
                                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), CircleShape),
                             )
@@ -223,12 +223,14 @@ fun MetronomeScreen(
                             else MaterialTheme.colorScheme.primaryContainer,
                             contentColor = if (engineState.playing) MaterialTheme.colorScheme.onPrimary
                             else MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(76.dp).scale(buttonScale),
+                            tonalElevation = 2.dp,
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.size(84.dp).scale(buttonScale),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Symbol(
                                     if (engineState.playing) "pause" else "play_arrow",
-                                    size = 36.dp,
+                                    size = 38.dp,
                                     color = if (engineState.playing) MaterialTheme.colorScheme.onPrimary
                                     else MaterialTheme.colorScheme.onPrimaryContainer,
                                     filled = true,
@@ -267,8 +269,8 @@ fun MetronomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        StepButton("−") { bpm = (bpm - 1).coerceAtLeast(30) }
-                        StepButton("+") { bpm = (bpm + 1).coerceAtMost(260) }
+                        StepButton("remove") { bpm = (bpm - 1).coerceAtLeast(30) }
+                        StepButton("add") { bpm = (bpm + 1).coerceAtMost(260) }
                         TonalPill(
                             text = tr("Tap", "انقر"),
                             onClick = {
@@ -282,9 +284,9 @@ fun MetronomeScreen(
                                 }
                             },
                             icon = "radio_button_unchecked",
-                            container = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            content = MaterialTheme.colorScheme.onSurface,
-                            height = 44.dp,
+                            container = MaterialTheme.colorScheme.secondaryContainer,
+                            content = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                     Slider(
@@ -513,20 +515,16 @@ private fun MetronomePendulum(
 }
 
 @Composable
-private fun StepButton(label: String, onClick: () -> Unit) {
+private fun StepButton(icon: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(48.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            Symbol(icon, size = 22.dp, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

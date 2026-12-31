@@ -171,7 +171,7 @@ fun EarTrainingScreen(
     val cs = MaterialTheme.colorScheme
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (showHeader) 6.dp else 4.dp, bottom = 36.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (showHeader) 6.dp else 4.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (showHeader) {
@@ -244,7 +244,6 @@ fun EarTrainingScreen(
                                 }
                             },
                             icon = if (previewing) "pause" else "play_arrow",
-                            height = 54.dp,
                         )
                     }
                     Spacer(Modifier.height(14.dp))
@@ -313,7 +312,6 @@ fun EarTrainingScreen(
                                 onClick = { newQuiz() },
                                 container = bannerContent,
                                 content = if (wasCorrect == true) cs.primaryContainer else cs.errorContainer,
-                                height = 38.dp,
                             )
                         }
                     }

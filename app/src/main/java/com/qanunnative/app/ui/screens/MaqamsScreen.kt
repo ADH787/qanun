@@ -188,7 +188,7 @@ private fun MaqamIndexPage(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -416,7 +416,7 @@ private fun MaqamDetailPage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 132.dp),
     ) {
         BackPill(
             text = tr("All maqams & scales", "كل المقامات والسلالم"),
@@ -570,7 +570,6 @@ private fun MaqamDetailPage(
                             onMessage(tr("Playing %s", "عزف %s", selected.displayName()))
                         },
                         icon = "play_arrow",
-                        height = 46.dp,
                     )
                     TagPill(
                         text = tr("%d notes", "%d نغمات", notes.size),
@@ -650,6 +649,7 @@ private fun MaqamDetailPage(
                 leverStates = levers,
                 highlightPitchClasses = highlighted,
                 selectedIndex = selectedCourse,
+                notation = prefs.notation,
                 onPlay = { index ->
                     onSelectCourse(index)
                     val course = Theory.qanunStrings[index]

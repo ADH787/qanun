@@ -51,7 +51,7 @@ fun SectionHeading(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
@@ -236,13 +236,13 @@ fun MetricTile(
         ) {
             Text(
                 value,
-                style = QType.digits(26.sp),
+                style = QType.digits(28.sp),
                 color = accent,
                 maxLines = 1,
             )
             Text(
                 label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 2,

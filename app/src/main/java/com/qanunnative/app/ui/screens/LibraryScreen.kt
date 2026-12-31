@@ -252,7 +252,7 @@ fun LibraryScreen(
         }
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 132.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -350,7 +350,6 @@ fun LibraryScreen(
                                     }
                                 },
                                 icon = if (previewing) "pause" else "play_arrow",
-                                height = 46.dp,
                             )
                             if (openedCustom == null) {
                                 TonalPill(
@@ -366,7 +365,6 @@ fun LibraryScreen(
                                     icon = if (openedScore.id in prefs.savedScores) "check" else "add",
                                     container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     content = MaterialTheme.colorScheme.onSurface,
-                                    height = 46.dp,
                                 )
                             }
                         }
@@ -407,7 +405,7 @@ fun LibraryScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 36.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -529,7 +527,6 @@ fun LibraryScreen(
                                 },
                                 container = MaterialTheme.colorScheme.secondaryContainer,
                                 content = MaterialTheme.colorScheme.onSecondaryContainer,
-                                height = 40.dp,
                             )
                         }
                     }
@@ -624,7 +621,6 @@ fun LibraryScreen(
                                     }
                                 },
                                 icon = "play_arrow",
-                                height = 44.dp,
                             )
                             TonalPill(
                                 text = "",
@@ -635,7 +631,6 @@ fun LibraryScreen(
                                 icon = "arrow_back",
                                 container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 content = MaterialTheme.colorScheme.onSurface,
-                                height = 44.dp,
                             )
                             TonalPill(
                                 text = tr("Clear", "مسح"),
@@ -645,7 +640,6 @@ fun LibraryScreen(
                                 },
                                 container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 content = MaterialTheme.colorScheme.onSurface,
-                                height = 44.dp,
                             )
                         }
                         Spacer(Modifier.height(8.dp))
@@ -663,7 +657,6 @@ fun LibraryScreen(
                             modifier = Modifier.fillMaxWidth(),
                             container = MaterialTheme.colorScheme.secondaryContainer,
                             content = MaterialTheme.colorScheme.onSecondaryContainer,
-                            height = 46.dp,
                         )
                     }
                 }
@@ -718,7 +711,7 @@ fun LibraryScreen(
                         ) {
                             Theory.letterNames.forEach { letter ->
                                 TonalPill(
-                                    text = letter,
+                                    text = Theory.noteLabel(letter, 0.0, prefs.notation),
                                     onClick = {
                                         val letterIndex = Theory.letterNames.indexOf(letter)
                                         val midi = (composerOctave + 1) * 12 + Theory.letterSemitones[letterIndex] + composerAlter
@@ -732,7 +725,6 @@ fun LibraryScreen(
                                     },
                                     container = MaterialTheme.colorScheme.secondaryContainer,
                                     content = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    height = 46.dp,
                                 )
                             }
                             TonalPill(
@@ -745,7 +737,6 @@ fun LibraryScreen(
                                 },
                                 container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 content = MaterialTheme.colorScheme.onSurface,
-                                height = 46.dp,
                             )
                         }
                     }
@@ -780,7 +771,6 @@ fun LibraryScreen(
                             onClick = { composerTempo = (composerTempo - 2).coerceAtLeast(40) },
                             container = MaterialTheme.colorScheme.surfaceContainerHigh,
                             content = MaterialTheme.colorScheme.onSurface,
-                            height = 42.dp,
                         )
                         Spacer(Modifier.width(8.dp))
                         TonalPill(
@@ -788,7 +778,6 @@ fun LibraryScreen(
                             onClick = { composerTempo = (composerTempo + 2).coerceAtMost(240) },
                             container = MaterialTheme.colorScheme.surfaceContainerHigh,
                             content = MaterialTheme.colorScheme.onSurface,
-                            height = 42.dp,
                         )
                     }
                 }
@@ -854,7 +843,6 @@ fun LibraryScreen(
                                     text = tr("Choose WAV", "اختر ملف WAV"),
                                     onClick = { filePicker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/*")) },
                                     icon = "upload",
-                                    height = 44.dp,
                                 )
                                 TonalPill(
                                     text = if (linkMode) tr("Hide link", "إخفاء الرابط") else tr("Use link", "استخدم رابطاً"),
@@ -862,7 +850,6 @@ fun LibraryScreen(
                                     icon = "link",
                                     container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     content = MaterialTheme.colorScheme.onSurface,
-                                    height = 44.dp,
                                 )
                             }
                         }
@@ -884,7 +871,6 @@ fun LibraryScreen(
                                         onClick = { downloadAndTranscribe() },
                                         container = MaterialTheme.colorScheme.primary,
                                         content = MaterialTheme.colorScheme.onPrimary,
-                                        height = 44.dp,
                                     )
                                 }
                             }
@@ -924,7 +910,6 @@ fun LibraryScreen(
                                     },
                                     container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     content = MaterialTheme.colorScheme.onSurface,
-                                    height = 40.dp,
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
@@ -946,7 +931,6 @@ fun LibraryScreen(
                                         }
                                     },
                                     icon = if (convertPlaying) "pause" else "play_arrow",
-                                    height = 44.dp,
                                 )
                                 TonalPill(
                                     text = tr("Shelf", "الرف"),
@@ -957,7 +941,6 @@ fun LibraryScreen(
                                     icon = "favorite",
                                     container = MaterialTheme.colorScheme.secondaryContainer,
                                     content = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    height = 44.dp,
                                 )
                                 TonalPill(
                                     text = tr("Export", "تصدير"),
@@ -986,7 +969,6 @@ fun LibraryScreen(
                                     icon = "download",
                                     container = MaterialTheme.colorScheme.tertiaryContainer,
                                     content = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    height = 44.dp,
                                 )
                             }
                             Spacer(Modifier.height(8.dp))

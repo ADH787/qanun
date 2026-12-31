@@ -285,7 +285,7 @@ fun TunerScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 132.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -451,7 +451,6 @@ fun TunerScreen(
                             else MaterialTheme.colorScheme.primaryContainer,
                             content = if (centered) MaterialTheme.colorScheme.primaryContainer
                             else MaterialTheme.colorScheme.onPrimaryContainer,
-                            height = 42.dp,
                         )
                     }
                     if (denied) {
@@ -462,7 +461,6 @@ fun TunerScreen(
                             container = MaterialTheme.colorScheme.primary,
                             content = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.padding(top = 10.dp),
-                            height = 44.dp,
                         )
                     }
                     audioError?.let {
@@ -479,7 +477,6 @@ fun TunerScreen(
                                 container = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 content = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(top = 8.dp),
-                                height = 42.dp,
                             )
                         }
                     }
@@ -529,17 +526,17 @@ fun TunerScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Theory.openStrings(instrument).forEach { string ->
+                            val label = Theory.midiLabel(string.midi, prefs.notation)
                             TonalPill(
-                                text = string.name,
+                                text = label,
                                 onClick = {
                                     tones.playTone(string.midi.toDouble(), 1200, 0.28f)
                                     onMessage(
-                                        "${string.name} · ${Theory.formatHz(Theory.frequencyForMidi(string.midi.toDouble(), prefs.a4.toDouble()))}"
+                                        "$label · ${Theory.formatHz(Theory.frequencyForMidi(string.midi.toDouble(), prefs.a4.toDouble()))}"
                                     )
                                 },
                                 container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 content = MaterialTheme.colorScheme.onSurface,
-                                height = 40.dp,
                             )
                         }
                     }

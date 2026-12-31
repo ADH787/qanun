@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -171,7 +172,7 @@ fun PageHeader(
     ) {
         Text(
             text = title,
-            style = QType.xwide(if (AppLang.isArabic) 30.sp else 34.sp),
+            style = QType.xwide(if (AppLang.isArabic) 31.sp else 36.sp),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -249,15 +250,20 @@ fun FilterPill(
         shape = CircleShape,
         color = container,
         contentColor = content,
-        modifier = modifier,
+        modifier = modifier.height(42.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (icon != null) Symbol(icon, size = 16.dp, color = content)
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            if (icon != null) Symbol(icon, size = 17.dp, color = content)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -272,7 +278,7 @@ fun TonalPill(
     trailingIcon: String? = null,
     container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     content: Color = MaterialTheme.colorScheme.onSurface,
-    height: Dp = 44.dp,
+    height: Dp = 48.dp,
 ) {
     Surface(
         onClick = onClick,
@@ -282,13 +288,13 @@ fun TonalPill(
         modifier = modifier.height(height),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = if (icon != null) 14.dp else 18.dp),
+            modifier = Modifier.fillMaxHeight().padding(horizontal = if (icon != null) 16.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            if (icon != null) Symbol(icon, size = 19.dp, color = content)
-            Text(text, style = QType.title(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (trailingIcon != null) Symbol(trailingIcon, size = 18.dp, color = content)
+            if (icon != null) Symbol(icon, size = 20.dp, color = content)
+            Text(text, style = QType.title(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (trailingIcon != null) Symbol(trailingIcon, size = 19.dp, color = content)
         }
     }
 }
@@ -303,14 +309,14 @@ fun FilledPill(
     container: Color = MaterialTheme.colorScheme.primary,
     content: Color = MaterialTheme.colorScheme.onPrimary,
     enabled: Boolean = true,
-    height: Dp = 50.dp,
+    height: Dp = 52.dp,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shapes = ButtonDefaults.shapes(),
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = 22.dp),
         modifier = modifier.height(height),
     ) {
         if (icon != null) {
@@ -332,7 +338,7 @@ fun TagPill(
     Surface(modifier = modifier, color = container, contentColor = content, shape = CircleShape) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -367,7 +373,7 @@ fun SectionHeader(
                 trailingIcon = "arrow_forward",
                 container = MaterialTheme.colorScheme.surfaceContainerHigh,
                 content = MaterialTheme.colorScheme.onSurface,
-                height = 38.dp,
+                height = 42.dp,
             )
         }
     }

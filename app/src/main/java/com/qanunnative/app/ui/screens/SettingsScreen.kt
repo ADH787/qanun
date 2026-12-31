@@ -244,7 +244,6 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
                         onClick = { prefs.updateA4(440f) },
                         container = MaterialTheme.colorScheme.surfaceContainerHigh,
                         content = MaterialTheme.colorScheme.onSurface,
-                        height = 38.dp,
                     )
                 }
                 Slider(
