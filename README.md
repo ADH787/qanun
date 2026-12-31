@@ -19,7 +19,7 @@ The interface uses Material 3 Expressive: Google Sans Flex for Latin, **Marhey**
 
 ## Download
 
-- **Current:** [v2.0 release](../../releases/tag/v2.0) — `Qanun-2.0.apk` (version 2.0 / 7, `com.qanunnative.app`).
+- **Current:** [v2.1 release](../../releases/tag/v2.1) — `Qanun-2.1.apk` (version 2.1 / 8, `com.qanunnative.app`).
 - **Original pre-redesign builds:** [v1.2 debug](../../releases/tag/v1.2) and [v1.3 release](../../releases/tag/v1.3), preserved unchanged from 22 November 2026 in [`archive/`](archive/README.md).
 
 > The APK is signed with the Android debug key, matching earlier development builds.
@@ -31,7 +31,7 @@ The interface uses Material 3 Expressive: Google Sans Flex for Latin, **Marhey**
 | 2026-10-27/28 | QanunNative project scaffolded and first Kotlin sources written (`audio/`, `data/`, screens). |
 | 2026-11-22 | Pre-redesign builds installed on the device: v1.2 debug (18:37) and v1.3 release (18:43), preserved in `archive/`. |
 | 2026-12-30 | Material 3 Expressive redesign, full Arabic support, Marhey, corrected mandal model, guitar tabs, pill nav; repository created on GitHub. |
-| 2026-12-31 | Play-answer sensitivity setting, instrument icons cleanup, archive releases, repository made public. |
+| 2026-12-31 | Play-answer sensitivity setting, instrument icons cleanup, nav/button/icon polish, notation fixes, v2.1 release, archive releases, repository made public. |
 
 The pre-redesign source was not under Git, so the original APKs are archived as releases rather than backdated commits.
 

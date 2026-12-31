@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.qanunnative.app.BuildConfig
 import com.qanunnative.app.data.QanunPrefs
 import com.qanunnative.app.data.ThemeMode
 import com.qanunnative.app.data.Theory
@@ -330,7 +331,7 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            tr("Version 2.0 · Material 3 Expressive", "الإصدار 2.0 · Material 3 Expressive"),
+                            tr("Version %s · Material 3 Expressive", "الإصدار %s · Material 3 Expressive", BuildConfig.VERSION_NAME),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
