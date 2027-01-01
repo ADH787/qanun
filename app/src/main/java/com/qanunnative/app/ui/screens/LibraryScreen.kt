@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +55,7 @@ import com.qanunnative.app.audio.ScoreExport
 import com.qanunnative.app.audio.TonePlayer
 import com.qanunnative.app.audio.Transcription
 import com.qanunnative.app.data.CustomScore
+import com.qanunnative.app.data.MusicXml
 import com.qanunnative.app.data.QanunPrefs
 import com.qanunnative.app.data.Theory
 import com.qanunnative.app.i18n.AppLang
@@ -81,6 +84,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun LibraryScreen(
@@ -110,6 +114,11 @@ fun LibraryScreen(
     var convertPlaying by remember { mutableStateOf(false) }
     var linkMode by remember { mutableStateOf(false) }
     var linkText by remember { mutableStateOf("") }
+    var transposeSemis by remember { mutableIntStateOf(0) }
+    var scoreSpeed by remember { mutableFloatStateOf(1f) }
+    var scoreLoop by remember { mutableStateOf(false) }
+    var loopStartBar by remember { mutableFloatStateOf(1f) }
+    var loopEndBar by remember { mutableFloatStateOf(4f) }
     val scope = rememberCoroutineScope()
 
     fun transcribeFile(file: java.io.File, displayName: String) {
@@ -206,6 +215,32 @@ fun LibraryScreen(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) transcribeUri(uri)
     }
+    val musicXmlPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val fallbackName = queryDisplayName(context, uri)?.substringBeforeLast('.') ?: "Imported score"
+                    val imported = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            MusicXml.parse(stream, fallbackName)
+                        } ?: error(tr("Could not open that file.", "تعذّر فتح هذا الملف."))
+                    }
+                    if (imported.melody.isBlank()) {
+                        onMessage(tr("No notes found in that MusicXML file.", "لم تُعثر على نوتات في ملف MusicXML."))
+                    } else {
+                        val title = imported.title.ifBlank { fallbackName }
+                        val custom = prefs.addCustomScore(title, imported.melody, imported.tempo)
+                        transposeSemis = 0
+                        mode = "Saved"
+                        openedId = custom.id
+                        onMessage(tr("Imported %d notes · %s", "استُوردت %d نغمة · %s", imported.noteCount, title))
+                    }
+                } catch (t: Throwable) {
+                    onMessage(t.message ?: tr("Could not import MusicXML.", "تعذّر استيراد MusicXML."))
+                }
+            }
+        }
+    }
 
     DisposableEffect(Unit) { onDispose { tones.stop() } }
     LaunchedEffect(stopSignal) {
@@ -240,13 +275,31 @@ fun LibraryScreen(
     }
 
     if (openedScore != null) {
-        val notes = remember(openedScore.id) { Theory.parseMelody(openedScore.melody) }
-        val previewLength = remember(openedScore.id, openedScore.tempo) {
-            (notes.sumOf { it.beats } * (60_000.0 / openedScore.tempo)).toLong() + 350
+        val baseNotes = remember(openedScore.id) { Theory.parseMelody(openedScore.melody) }
+        val notes = remember(baseNotes, transposeSemis) {
+            if (transposeSemis == 0) baseNotes else transposeMelody(baseNotes, transposeSemis)
         }
-        LaunchedEffect(previewing) {
-            if (previewing) {
-                delay(previewLength.coerceAtLeast(350))
+        val beatsPerBar = (openedScore.time.first * 4 / openedScore.time.second.coerceAtLeast(1)).coerceAtLeast(1)
+        val totalBars = kotlin.math.ceil(
+            (baseNotes.sumOf { it.beats } / beatsPerBar).coerceAtLeast(1.0 / beatsPerBar)
+        ).toInt().coerceAtLeast(1)
+        val previewLength = remember(baseNotes, openedScore.tempo) {
+            (baseNotes.sumOf { it.beats } * (60_000.0 / openedScore.tempo)).toLong() + 350
+        }
+        LaunchedEffect(openedScore.id) {
+            transposeSemis = 0
+            scoreSpeed = 1f
+            scoreLoop = false
+            loopStartBar = 1f
+            loopEndBar = totalBars.toFloat().coerceAtLeast(1f)
+        }
+        LaunchedEffect(openedScore.id, totalBars) {
+            loopStartBar = loopStartBar.coerceIn(1f, totalBars.toFloat().coerceAtLeast(1f))
+            loopEndBar = loopEndBar.coerceIn(loopStartBar, totalBars.toFloat().coerceAtLeast(1f))
+        }
+        LaunchedEffect(previewing, scoreLoop) {
+            if (previewing && !scoreLoop) {
+                delay((previewLength / scoreSpeed).toLong().coerceAtLeast(350))
                 previewing = false
             }
         }
@@ -344,7 +397,17 @@ fun LibraryScreen(
                                         tones.stop()
                                         previewing = false
                                     } else {
-                                        tones.playMelody(notes, openedScore.tempo)
+                                        val startBeat = if (scoreLoop) {
+                                            ((loopStartBar - 1f).coerceAtLeast(0f) * beatsPerBar).toDouble()
+                                        } else 0.0
+                                        val endBeat = if (scoreLoop) {
+                                            (loopEndBar.coerceAtLeast(loopStartBar) * beatsPerBar).toDouble()
+                                        } else Double.MAX_VALUE
+                                        tones.playMelody(
+                                            notes, openedScore.tempo,
+                                            speed = scoreSpeed, loop = scoreLoop,
+                                            startBeat = startBeat, endBeat = endBeat,
+                                        )
                                         previewing = true
                                         onMessage(tr("Playing %s", "عزف %s", openedScore.displayTitle()))
                                     }
@@ -365,6 +428,144 @@ fun LibraryScreen(
                                     icon = if (openedScore.id in prefs.savedScores) "check" else "add",
                                     container = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     content = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            TonalPill(
+                                text = tr("Share", "مشاركة"),
+                                onClick = {
+                                    val noteLine = notes.take(64).joinToString(" ") { n ->
+                                        if (n.rest) "—" else Theory.midiLabel(n.midi.roundToInt(), prefs.notation)
+                                    }
+                                    val text = "${openedScore.displayTitle()} — ${openedScore.displayComposer()}\n" +
+                                        "${openedScore.tempo} BPM · ${openedScore.displayCategory()}\n$noteLine\n\n${tr("Shared from Qanun", "مُشاركة من قانون")}"
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, openedScore.displayTitle())
+                                        putExtra(Intent.EXTRA_TEXT, text)
+                                    }
+                                    runCatching { context.startActivity(Intent.createChooser(send, tr("Share composition", "مشاركة التأليف"))) }
+                                },
+                                icon = "share",
+                                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                content = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                InfoCard {
+                    Column {
+                        SectionHeading(
+                            title = tr("Practice", "التدريب"),
+                            subtitle = tr(
+                                "Slow down and loop a range of bars",
+                                "أبطئ التشغيل وكرّر مجموعة من المازورات",
+                            ),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(0.5f, 0.75f, 1f).forEach { speedValue ->
+                                FilterPill(
+                                    label = if (speedValue == 1f) "1×" else "${Theory.trimNumber(speedValue.toDouble())}×",
+                                    selected = abs(scoreSpeed - speedValue) < 0.01f,
+                                    onClick = {
+                                        scoreSpeed = speedValue
+                                        if (previewing) {
+                                            tones.stop()
+                                            previewing = false
+                                        }
+                                    },
+                                )
+                            }
+                            FilterPill(
+                                label = tr("Loop bars", "تكرار المازورات"),
+                                selected = scoreLoop,
+                                onClick = {
+                                    scoreLoop = !scoreLoop
+                                    if (previewing) {
+                                        tones.stop()
+                                        previewing = false
+                                    }
+                                },
+                                icon = "repeat",
+                            )
+                        }
+                        if (scoreLoop && totalBars > 1) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                tr(
+                                    "Bars %d – %d of %d",
+                                    "المازورات %d – %d من %d",
+                                    loopStartBar.roundToInt(), loopEndBar.roundToInt(), totalBars,
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            RangeSlider(
+                                value = loopStartBar..loopEndBar.coerceAtLeast(loopStartBar),
+                                onValueChange = { range ->
+                                    loopStartBar = range.start.coerceIn(1f, totalBars.toFloat())
+                                    loopEndBar = range.endInclusive.coerceIn(loopStartBar, totalBars.toFloat())
+                                },
+                                valueRange = 1f..totalBars.toFloat(),
+                                steps = (totalBars - 2).coerceAtLeast(0),
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                InfoCard {
+                    Column {
+                        SectionHeading(
+                            title = tr("Transpose", "النقل"),
+                            subtitle = tr(
+                                "Shift the melody in semitones",
+                                "أزح اللحن بعدد أنصاف الأتونات",
+                            ),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(-3, -2, -1, 0, 1, 2, 3).forEach { semis ->
+                                FilterPill(
+                                    label = when {
+                                        semis > 0 -> "+$semis"
+                                        else -> "$semis"
+                                    },
+                                    selected = transposeSemis == semis,
+                                    onClick = {
+                                        transposeSemis = semis
+                                        if (previewing) {
+                                            tones.stop()
+                                            previewing = false
+                                        }
+                                    },
+                                )
+                            }
+                            if (transposeSemis != 0) {
+                                TonalPill(
+                                    text = tr("Save copy", "احفظ نسخة"),
+                                    onClick = {
+                                        val suffix = if (transposeSemis > 0) "+$transposeSemis" else "$transposeSemis"
+                                        val copy = prefs.addCustomScore(
+                                            "${openedScore.displayTitle()} ($suffix)",
+                                            encodeMelody(notes),
+                                            openedScore.tempo,
+                                        )
+                                        onMessage(tr("Saved %s", "حُفظ %s", copy.title))
+                                    },
+                                    icon = "save",
+                                    container = MaterialTheme.colorScheme.secondaryContainer,
+                                    content = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                             }
                         }
@@ -603,6 +804,27 @@ fun LibraryScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TonalPill(
+                                text = tr("Import MusicXML", "استيراد MusicXML"),
+                                onClick = {
+                                    musicXmlPicker.launch(arrayOf("application/vnd.recordare.musicxml+xml", "application/xml", "text/xml", "*/*"))
+                                },
+                                icon = "upload",
+                                container = MaterialTheme.colorScheme.tertiaryContainer,
+                                content = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                            TagPill(
+                                text = tr("Imports into Saved", "يُستورد إلى المحفوظات"),
+                                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                content = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Spacer(Modifier.height(14.dp))
                         StaffView(notes = composerNotes, clef = "treble", height = 166.dp)
                         Spacer(Modifier.height(12.dp))
@@ -1184,16 +1406,38 @@ private fun encodeMelody(notes: List<Theory.MelodyNote>): String {
             "R:${Theory.trimNumber(note.beats)}"
         } else {
             val accidental = when {
+                note.alter <= -1.49 -> "bh"
                 abs(note.alter + 0.5) < 0.01 -> "h"
                 note.alter <= -0.99 -> "b"
                 note.alter >= 0.99 -> "#"
+                abs(note.alter - 0.5) < 0.01 -> "#h"
                 else -> ""
             }
-            if (accidental == "h") {
-                "${note.letter}${note.octave}h:${Theory.trimNumber(note.beats)}"
-            } else {
-                "${note.letter}${accidental}${note.octave}:${Theory.trimNumber(note.beats)}"
+            when (accidental) {
+                "h", "bh" -> "${note.letter}${note.octave}${accidental}:${Theory.trimNumber(note.beats)}"
+                else -> "${note.letter}${accidental}${note.octave}:${Theory.trimNumber(note.beats)}"
             }
+        }
+    }
+}
+
+private fun transposeMelody(notes: List<Theory.MelodyNote>, semis: Int): List<Theory.MelodyNote> {
+    if (semis == 0) return notes
+    return notes.map { note ->
+        if (note.rest) note
+        else {
+            val newMidi = note.midi + semis
+            val rounded = newMidi.roundToInt()
+            val (letter, alter, octave) = Theory.spellMidi(rounded)
+            val frac = newMidi - rounded
+            Theory.MelodyNote(
+                letter = letter,
+                alter = alter + frac,
+                octave = octave,
+                beats = note.beats,
+                rest = false,
+                midi = newMidi,
+            )
         }
     }
 }

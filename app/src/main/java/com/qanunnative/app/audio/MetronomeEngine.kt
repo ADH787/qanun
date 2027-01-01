@@ -25,7 +25,9 @@ data class MetronomeConfig(
     val accentFirst: Boolean = true,
     val subdivisionEnabled: Boolean = false,
     val countIn: Boolean = false,
-    val volume: Float = 0.85f
+    val volume: Float = 0.85f,
+    /** Optional iqaʿ pattern: D = dum, T = tak, - = rest. When set it replaces the regular click cycle. */
+    val pattern: List<String>? = null,
 )
 
 data class MetronomeUiState(
@@ -65,6 +67,41 @@ class MetronomeEngine(private val context: Context) {
         playing = true
         _state.value = MetronomeUiState(playing = true)
         job = scope.launch {
+            val initial = config.pattern
+            if (!initial.isNullOrEmpty()) {
+                var index = 0
+                var bar = 0
+                var countInLeft = if (config.countIn) initial.size else 0
+                var nextTick = System.nanoTime()
+                while (isActive && playing) {
+                    val cfg = config
+                    val pat = cfg.pattern?.takeIf { it.isNotEmpty() } ?: break
+                    val step = index % pat.size
+                    if (countInLeft > 0) {
+                        pool.play(if (step == 0) accentId else beatId, cfg.volume, cfg.volume, 1, 0, 1f)
+                        countInLeft--
+                        _state.value = MetronomeUiState(
+                            playing = true, beatIndex = -1, countInRemaining = countInLeft, barCount = bar
+                        )
+                    } else {
+                        when (pat[step]) {
+                            "D" -> pool.play(beatId, cfg.volume, cfg.volume, 2, 0, 0.82f)
+                            "T" -> pool.play(accentId, cfg.volume * 0.82f, cfg.volume * 0.82f, 2, 0, 1.16f)
+                            else -> Unit
+                        }
+                        _state.value = MetronomeUiState(
+                            playing = true, beatIndex = step, countInRemaining = 0, barCount = bar
+                        )
+                    }
+                    index++
+                    if (index % pat.size == 0) bar++
+                    val intervalNanos = (60_000_000_000.0 / cfg.bpm.coerceIn(30, 300)).toLong()
+                    nextTick += intervalNanos
+                    val wait = nextTick - System.nanoTime()
+                    if (wait > 0L) delay((wait + 999_999L) / 1_000_000L) else nextTick = System.nanoTime()
+                }
+                return@launch
+            }
             var beat = 0
             var sub = 0
             var countInLeft = if (config.countIn) config.beatsPerBar else 0

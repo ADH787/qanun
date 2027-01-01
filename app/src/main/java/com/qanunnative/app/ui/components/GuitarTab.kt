@@ -22,10 +22,14 @@ import kotlin.math.roundToInt
 /** A note placed on the guitar tab: which string and fret produce this scale degree. */
 data class GuitarTabNote(
     val midi: Double,
-    val stringIndex: Int, // 0 = low E2 … 5 = high E4
+    val stringIndex: Int, // 0 = lowest course … 5 = highest
     val fret: Double,
+    val stringName: String = "",
 ) {
-    val stringLabel: String get() = Theory.guitarOpenStrings[stringIndex].name.dropLast(1)
+    val stringLabel: String
+        get() = stringName.ifBlank {
+            Theory.guitarOpenStrings.getOrNull(stringIndex)?.name?.dropLast(1) ?: ""
+        }
 }
 
 /**
@@ -33,15 +37,19 @@ data class GuitarTabNote(
  * Prefers the lowest fret number on any string (first position); notes
  * above the 15th fret fall back an octave.
  */
-fun guitarTabPositionFor(midi: Double): GuitarTabNote {
+fun guitarTabPositionFor(
+    midi: Double,
+    strings: List<Theory.OpenString> = Theory.guitarOpenStrings,
+    capo: Int = 0,
+): GuitarTabNote {
     var pitch = midi
     repeat(3) {
         var best: GuitarTabNote? = null
-        for ((index, open) in Theory.guitarOpenStrings.withIndex()) {
-            val fret = pitch - open.midi
+        for ((index, open) in strings.withIndex()) {
+            val fret = pitch - (open.midi + capo)
             if (fret >= -0.01 && fret <= 15.0) {
                 val snapped = (fret * 2.0).roundToInt() / 2.0
-                val candidate = GuitarTabNote(pitch, index, snapped.coerceAtLeast(0.0))
+                val candidate = GuitarTabNote(pitch, index, snapped.coerceAtLeast(0.0), open.name.dropLast(1))
                 val prev = best
                 if (prev == null || candidate.fret < prev.fret - 0.01 ||
                     (abs(candidate.fret - prev.fret) < 0.01 && candidate.stringIndex > prev.stringIndex)
@@ -73,10 +81,12 @@ fun guitarFretLabel(fret: Double): String {
 fun GuitarTab(
     notes: List<Theory.ScaleNote>,
     modifier: Modifier = Modifier,
+    strings: List<Theory.OpenString> = Theory.guitarOpenStrings,
+    capo: Int = 0,
     selectedIndex: Int = -1,
     onPlay: (Int, GuitarTabNote) -> Unit = { _, _ -> },
 ) {
-    val positions = notes.map { guitarTabPositionFor(it.midi) }
+    val positions = notes.map { guitarTabPositionFor(it.midi, strings, capo) }
     val onSurface = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val primary = MaterialTheme.colorScheme.primary
@@ -121,9 +131,9 @@ fun GuitarTab(
             textAlign = android.graphics.Paint.Align.CENTER
         }
 
-        // Six strings, high e on top (standard tab orientation).
-        val strings = Theory.guitarOpenStrings.reversed()
-        for ((row, str) in strings.withIndex()) {
+        // Six strings, highest on top (standard tab orientation).
+        val displayStrings = strings.reversed()
+        for ((row, str) in displayStrings.withIndex()) {
             val y = top + row * gap
             drawLine(
                 color = lineColor,
@@ -148,7 +158,7 @@ fun GuitarTab(
         positions.forEachIndexed { i, pos ->
             val x = left + i * step
             // stringIndex 0 is low E (bottom row), 5 is high e (top row).
-            val row = (Theory.guitarOpenStrings.size - 1) - pos.stringIndex
+            val row = (strings.size - 1) - pos.stringIndex
             val y = top + row * gap
             val selected = i == selectedIndex
             if (selected) {

@@ -2,6 +2,7 @@ package com.qanunnative.app
 
 import com.qanunnative.app.audio.AudioTranscriber
 import com.qanunnative.app.audio.ScoreExport
+import com.qanunnative.app.data.Extras
 import com.qanunnative.app.data.Theory
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -50,6 +51,53 @@ class QanunCoreTest {
                 assertTrue("${scale.id}: ${course.name} pulled=$pulled out of range", pulled in 0..course.mandals)
             }
         }
+    }
+
+    @Test
+    fun jinsSayrIqaAndTuningsAreConsistent() {
+        for (scale in Theory.maqams) {
+            val notes = Theory.scaleNotes(scale)
+            val lower = Extras.jinsNotes(scale, notes, upper = false)
+            val upper = Extras.jinsNotes(scale, notes, upper = true)
+            assertTrue("${scale.id}: lower jins empty", lower.size >= 3)
+            assertTrue("${scale.id}: upper jins empty", upper.size >= 3)
+            val sayr = Extras.sayrSequence(scale, notes)
+            assertTrue("${scale.id}: sayr too short", sayr.size >= 4)
+            assertTrue(sayr.all { it.first.isFinite() && it.second > 0.0 })
+        }
+        for (def in Extras.iqaAt) {
+            assertTrue(def.id + ": bad pattern", def.pattern.isNotEmpty() && def.pattern.all { it in setOf("D", "T", "-") })
+            assertTrue(def.id + ": no dum", def.pattern.contains("D"))
+        }
+        for (tuning in Extras.oudTunings + Extras.guitarTunings) {
+            assertEquals(tuning.id + ": expected six strings", 6, tuning.strings.size)
+        }
+        assertTrue(Extras.microIntervals.all { it.semitones > 0.0 && it.nameAr.isNotBlank() })
+        val rastStates = Theory.leverStatesFor(Theory.maqams.first { it.id == "rast" })
+        val matches = Extras.matchScalesForLevers(rastStates)
+        assertTrue(matches.any { it.id == "rast" })
+        assertTrue(Extras.glossary.size >= 8)
+        assertTrue(Extras.suggestedChords(Theory.scaleNotes(Theory.maqams.first())).size == 3)
+    }
+
+    @Test
+    fun newArabicStudiesAndSayrExist() {
+        assertTrue(Theory.builtInScores.size >= 21)
+        for (id in listOf("saba-study", "kurd-study", "sikah-study", "hijazkar-study", "rast-sayr", "bayati-sayr")) {
+            val score = Theory.builtInScores.firstOrNull { it.id == id }
+            assertTrue("missing score $id", score != null)
+            assertTrue("$id has notes", Theory.parseMelody(score!!.melody).isNotEmpty())
+            assertTrue("$id has Arabic text", score.titleAr.isNotBlank() && score.descriptionAr.isNotBlank())
+        }
+    }
+
+    @Test
+    fun maqamOfDayIsStable() {
+        val day = java.time.LocalDate.of(2027, 1, 2)
+        val first = Extras.maqamOfDay(day)
+        val second = Extras.maqamOfDay(day)
+        assertEquals(first.id, second.id)
+        assertTrue(first in Theory.maqams)
     }
 
     @Test

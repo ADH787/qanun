@@ -52,7 +52,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.os.SystemClock
 import com.qanunnative.app.audio.MetronomeConfig
+import com.qanunnative.app.data.Extras
 import com.qanunnative.app.audio.MetronomeEngine
 import com.qanunnative.app.i18n.ltr
 import com.qanunnative.app.i18n.tr
@@ -66,6 +68,7 @@ import com.qanunnative.app.ui.components.SectionHeading
 import com.qanunnative.app.ui.components.TonalPill
 import com.qanunnative.app.ui.theme.QType
 import com.qanunnative.app.ui.theme.Symbol
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -83,6 +86,10 @@ fun MetronomeScreen(
     var subdivisionEnabled by remember { mutableStateOf(false) }
     var countIn by remember { mutableStateOf(false) }
     var tapTimes by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var iqaId by remember { mutableStateOf<String?>(null) }
+    val iqa = iqaId?.let { id -> Extras.iqaAt.firstOrNull { it.id == id } }
+    var beatTimes by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var rhythmTaps by remember { mutableStateOf<List<Long>>(emptyList()) }
 
     val config = MetronomeConfig(
         bpm = bpm,
@@ -91,10 +98,25 @@ fun MetronomeScreen(
         accentFirst = accentFirst,
         subdivisionEnabled = subdivisionEnabled,
         countIn = countIn,
+        pattern = iqa?.pattern,
     )
 
     LaunchedEffect(engineState.playing, config) {
         if (engineState.playing) metronome.update(config)
+    }
+    LaunchedEffect(iqaId) {
+        if (engineState.playing) {
+            metronome.stop()
+            metronome.start(config)
+        }
+    }
+    LaunchedEffect(engineState.playing, engineState.beatIndex, engineState.barCount) {
+        if (engineState.playing && engineState.beatIndex >= 0 && engineState.countInRemaining == 0) {
+            beatTimes = (beatTimes + SystemClock.elapsedRealtime()).takeLast(16)
+        }
+        if (!engineState.playing) {
+            beatTimes = emptyList()
+        }
     }
     LaunchedEffect(stopSignal) {
         if (stopSignal > 0) metronome.stop()
@@ -194,7 +216,7 @@ fun MetronomeScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     BeatRow(
-                        beats = beatsPerBar,
+                        beats = (iqa?.pattern?.size ?: beatsPerBar).coerceAtLeast(1),
                         current = engineState.beatIndex,
                         playing = engineState.playing,
                         countIn = engineState.countInRemaining,
@@ -244,7 +266,10 @@ fun MetronomeScreen(
                             engineState.countInRemaining > 0 -> tr(
                                 "Count-in · %d", "عدّ الدخول · %d", engineState.countInRemaining
                             )
-                            engineState.playing -> tr(
+                            engineState.playing -> if (iqa != null) tr(
+                                "Bar %s · %s", "المازورة %s · %s",
+                                ltr((engineState.barCount + 1).toString()), iqa.displayName()
+                            ) else tr(
                                 "Bar %s · %s", "المازورة %s · %s",
                                 ltr((engineState.barCount + 1).toString()), ltr("$beatsPerBar/4")
                             )
@@ -253,6 +278,54 @@ fun MetronomeScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = cardContent.copy(alpha = 0.78f),
                     )
+                }
+            }
+        }
+
+        item {
+            InfoCard {
+                Column {
+                    SectionHeading(
+                        title = tr("Iqaʿat", "الإيقاعات"),
+                        subtitle = tr(
+                            "Arabic rhythmic cycles · dum / tak patterns",
+                            "دورات إيقاعية عربية · أنماط دُم / تَك",
+                        ),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterPill(
+                            label = tr("Click", "نقر"),
+                            selected = iqaId == null,
+                            onClick = { iqaId = null },
+                        )
+                        Extras.iqaAt.forEach { def ->
+                            FilterPill(
+                                label = def.displayName(),
+                                selected = iqaId == def.id,
+                                onClick = { iqaId = def.id },
+                            )
+                        }
+                    }
+                    if (iqa != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = iqa.patternText(),
+                            style = QType.title(19.sp),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            tr(
+                                "D = dum (low) · T = tak (high) · · = rest — one step per beat at the chosen tempo",
+                                "دُم = نغمة غليظة · تَك = نغمة حادة · · = سكوت — خطوة لكل نبضة بالسرعة المختارة",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -307,23 +380,25 @@ fun MetronomeScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        tr("Time signature", "الميزان"),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf(2, 3, 4, 6).forEach { beats ->
-                            FilterPill(
-                                label = if (beats == 6) "6/8" else "$beats/4",
-                                selected = beatsPerBar == beats,
-                                onClick = { beatsPerBar = beats },
-                            )
+                    if (iqa == null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            tr("Time signature", "الميزان"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(2, 3, 4, 6).forEach { beats ->
+                                FilterPill(
+                                    label = if (beats == 6) "6/8" else "$beats/4",
+                                    selected = beatsPerBar == beats,
+                                    onClick = { beatsPerBar = beats },
+                                )
+                            }
                         }
                     }
                 }
@@ -389,6 +464,74 @@ fun MetronomeScreen(
                         subtitle = tr("One bar before the first downbeat", "مازورة قبل أول ضربة"),
                         trailing = { Switch(checked = countIn, onCheckedChange = { countIn = it }) },
                     )
+                }
+            }
+        }
+
+        item {
+            InfoCard {
+                Column {
+                    SectionHeading(
+                        title = tr("Rhythm training", "تدريب الإيقاع"),
+                        subtitle = tr(
+                            "Start the metronome and tap the beat to measure your timing",
+                            "شغّل الإيقاع وانقر على النبضة لقياس دقة توقيتك",
+                        ),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        TonalPill(
+                            text = tr("Tap the beat", "انقر على النبضة"),
+                            onClick = {
+                                if (engineState.playing && engineState.countInRemaining == 0) {
+                                    val now = SystemClock.elapsedRealtime()
+                                    val nearest = beatTimes.minByOrNull { abs(it - now) }
+                                    if (nearest != null && abs(nearest - now) <= 220) {
+                                        rhythmTaps = (rhythmTaps + abs(nearest - now)).takeLast(24)
+                                    }
+                                }
+                            },
+                            icon = "radio_button_unchecked",
+                            container = if (engineState.playing) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            content = if (engineState.playing) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            val avg = if (rhythmTaps.isEmpty()) null else rhythmTaps.average()
+                            Text(
+                                if (avg == null) tr(
+                                    "No taps yet",
+                                    "لا نقرات بعد",
+                                ) else tr(
+                                    "%d taps · average ±%d ms · %d%% accuracy",
+                                    "%d نقرة · المتوسط ±%d مللي ثانية · دقة %d%%",
+                                    rhythmTaps.size, avg.roundToInt(),
+                                    (100 - avg * 1.5).roundToInt().coerceIn(0, 100),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (rhythmTaps.isNotEmpty()) {
+                                Text(
+                                    tr("Best tap ±%d ms", "أفضل نقرة ±%d مللي ثانية", (rhythmTaps.minOrNull() ?: 0L).toInt()),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        if (rhythmTaps.isNotEmpty()) {
+                            TonalPill(
+                                text = tr("Reset", "إعادة"),
+                                onClick = { rhythmTaps = emptyList() },
+                                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                content = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
                 }
             }
         }

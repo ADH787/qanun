@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +20,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.qanunnative.app.data.Theory
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -39,6 +42,7 @@ fun QanunDiagram(
     selectedIndex: Int = -1,
     notation: String = "letters",
     onPlay: (Int) -> Unit = {},
+    onMandalTap: ((courseIndex: Int, dotIndex: Int) -> Unit)? = null,
 ) {
     val onSurface = MaterialTheme.colorScheme.onSurface
     val onSurfaceMuted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -46,6 +50,8 @@ fun QanunDiagram(
     val fieldColor = MaterialTheme.colorScheme.surfaceContainerLow
     val offDot = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val liveOnPlay by rememberUpdatedState(onPlay)
+    val liveMandalTap by rememberUpdatedState(onMandalTap)
 
     Canvas(
         modifier = modifier
@@ -60,7 +66,29 @@ fun QanunDiagram(
                     val spacing = (stringBottom - stringTop) / (Theory.qanunStrings.size - 1)
                     val index = ((stringBottom - point.y) / spacing).roundToInt()
                         .coerceIn(0, Theory.qanunStrings.lastIndex)
-                    onPlay(index)
+                    val course = Theory.qanunStrings[index]
+                    val count = course.mandals
+                    val units = when (count) {
+                        1 -> listOf(0.50f)
+                        2 -> listOf(0.38f, 0.62f)
+                        3 -> listOf(0.28f, 0.50f, 0.72f)
+                        4 -> listOf(0.20f, 0.40f, 0.60f, 0.80f)
+                        else -> List(count) { (it + 0.5f) / count }
+                    }
+                    val tap = liveMandalTap
+                    var dot = -1
+                    if (tap != null) {
+                        val width = size.width.toFloat()
+                        for (d in units.indices) {
+                            val x = width * (0.34f + units[d] * 0.36f)
+                            val px = if (rtl) width - x else x
+                            if (abs(point.x - px) <= 18.dp.toPx()) {
+                                dot = d
+                                break
+                            }
+                        }
+                    }
+                    if (tap != null && dot >= 0) tap(index, dot) else liveOnPlay(index)
                 }
             },
     ) {

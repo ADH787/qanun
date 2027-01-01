@@ -814,6 +814,105 @@ object Theory {
             description = "A short Nahawand melody that leans on the minor sixth. It can be played with the Nahawand scale on D or transposed.",
             descriptionAr = "لحن قصير على نهاوند يستند إلى السادسة الصغرى. يمكن أداؤه على سلّم نهاوند في ري أو منقولاً.",
             melody = "D4:1 F4:1 A4:1 G4:1 F4:2 E4:1 D4:1 E4:1 F4:2 G4:1 F4:1 E4:1 D4:1 C4:1 D4:3"
+        ),
+        ScoreDef(
+            id = "saba-study", title = "Saba — Qanun study", titleAr = "صبا — دراسة على القانون",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Intermediate", difficultyAr = "متوسط",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 80,
+            description = "A Saba exercise on D built around the lowered fourth and neutral second. Listen for the diminished colour between G-flat and A.",
+            descriptionAr = "تمرين صبا على ري مبني على الرابعة المنخفضة والثانية المحايدة. أنصت للون الناقص بين صول المنخفضة ولا.",
+            melody = "D4:1 E4h:1 F4:1 G4b:1 A4:1.5 G4b:0.5 F4:1 E4h:1 D4:2 D4:0.5 E4h:0.5 F4:1 G4b:1 A4:1 B4b:1 A4:1 G4b:1 F4:1 E4h:1 D4:2"
+        ),
+        ScoreDef(
+            id = "kurd-study", title = "Kurd — Qanun study", titleAr = "كرد — دراسة على القانون",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Beginner", difficultyAr = "مبتدئ",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 82,
+            description = "A plain Kurdish-coloured study on D: lowered second, minor third and a calm return to the tonic.",
+            descriptionAr = "دراسة بسيطة بلون كرد على ري: ثانية منخفضة وثالثة صغرى وعودة هادئة إلى القرار.",
+            melody = "D4:1 E4b:1 F4:1 G4:1.5 A4:0.5 G4:0.5 F4:0.5 E4b:0.5 D4:2 A4:1 G4:1 F4:1 E4b:1 D4:3"
+        ),
+        ScoreDef(
+            id = "sikah-study", title = "Sikah — Qanun study", titleAr = "سيكاه — دراسة على القانون",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Intermediate", difficultyAr = "متوسط",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 78,
+            description = "A Sikah study on E half-flat showing the neutral third and the second half-flat of the Rast collection.",
+            descriptionAr = "دراسة سيكاه على مي نصف المنخفضة تُظهر الثالثة المحايدة والسي نصف المنخفضة من مجموعة الراست.",
+            melody = "E4h:1 F4:1 G4:1.5 A4:0.5 B4h:1 C5:1 D5:1 E5h:2 D5:0.5 C5:0.5 B4h:1 A4:1 G4:1 F4:1 E4h:2"
+        ),
+        ScoreDef(
+            id = "hijazkar-study", title = "Hijazkar — Qanun study", titleAr = "حجاز كار — دراسة على القانون",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Intermediate", difficultyAr = "متوسط",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 84,
+            description = "A Hijazkar study on D with the raised leading tone C-sharp under the tonic, giving the ceremonial colour.",
+            descriptionAr = "دراسة حجاز كار على ري بالحساسة المرفوعة دو دييز تحت القرار، فتمنح اللون الاحتفالي.",
+            melody = "D4:1 E4b:1 F4#:1 G4:1 A4:1 B4b:1 C5#:1 D5:1.5 C5#:0.5 B4b:1 A4:1 G4:1 F4#:1 E4b:1 D4:2"
+        ),
+        ScoreDef(
+            id = "jins-sikah", title = "Jins Sikah — three notes", titleAr = "جنس سيكاه — ثلاث نغمات",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Beginner", difficultyAr = "مبتدئ",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 72,
+            description = "The three-note Sikah jins on E half-flat: E half-flat, F and G, repeated up and down.",
+            descriptionAr = "جنس السيكاه الثلاثي على مي نصف المنخفضة: مي نصف منخفضة، فا، صول، صعوداً وهبوطاً.",
+            melody = "E4h:1.5 F4:1 G4:2 G4:1 F4:1 E4h:2 E4h:1 F4:1 G4:1.5 A4:0.5 G4:1 F4:1 E4h:2"
+        ),
+        ScoreDef(
+            id = "rast-sayr", title = "Rast — sayr phrase", titleAr = "راست — جملة سير",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Beginner", difficultyAr = "مبتدئ",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 76,
+            description = "A short sayr phrase for Rast: opens on the tonic, touches the ghammaz G and settles back on C.",
+            descriptionAr = "جملة سير قصيرة لمقام راست: تبدأ من القرار وتلمس الغمّاز صول ثم تستقر على دو.",
+            melody = "C4:1 D4:0.5 E4h:1 F4:0.5 G4:1.5 A4:0.5 G4:0.5 F4:0.5 E4h:0.5 D4:0.5 C4:2"
+        ),
+        ScoreDef(
+            id = "bayati-sayr", title = "Bayati — sayr phrase", titleAr = "بياتي — جملة سير",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Beginner", difficultyAr = "مبتدئ",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 74,
+            description = "A Bayati sayr phrase on D with the characteristic half-flat E and a gentle return.",
+            descriptionAr = "جملة سير بياتي على ري بالمي نصف المنخفضة المميزة وعودة لطيفة إلى القرار.",
+            melody = "D4:1 E4h:0.5 F4:1 G4:1.5 A4:0.5 G4:0.5 F4:0.5 E4h:0.5 D4:2 G4:0.5 F4:0.5 E4h:0.5 D4:2.5"
+        ),
+        ScoreDef(
+            id = "saba-sayr", title = "Saba — sayr phrase", titleAr = "صبا — جملة سير",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Beginner", difficultyAr = "مبتدئ",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 70,
+            description = "A Saba sayr phrase on D emphasising the diminished fourth G-flat and the sighing return.",
+            descriptionAr = "جملة سير صبا على ري تُبرز الرابعة الناقصة صول المنخفضة والعودة المتنهّدة إلى القرار.",
+            melody = "D4:1 E4h:0.5 F4:1 G4b:1.5 A4:0.5 G4b:0.5 F4:0.5 E4h:0.5 D4:2.5"
+        ),
+        ScoreDef(
+            id = "ajam-sayr", title = "Ajam — sayr phrase", titleAr = "عجم — جملة سير",
+            composer = "Qanun", composerAr = "قانون",
+            category = "Arabic", categoryAr = "عربي", region = "Levant", regionAr = "بلاد الشام",
+            era = "Contemporary", eraAr = "معاصر", difficulty = "Beginner", difficultyAr = "مبتدئ",
+            license = "Original exercise", licenseAr = "تمرين أصلي",
+            time = 4 to 4, tempo = 80,
+            description = "A bright Ajam phrase on B-flat: a major pentachord rising to F and coming home.",
+            descriptionAr = "جملة عجم مشرقة على سي المنخفضة: خماسي كبير يصعد إلى فا ثم يعود إلى القرار.",
+            melody = "B4b:1 C5:0.5 D5:1 E5b:0.5 F5:1.5 G5:0.5 F5:0.5 E5b:0.5 D5:0.5 C5:0.5 B4b:2"
         )
     )
 

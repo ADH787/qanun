@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qanunnative.app.audio.TonePlayer
+import com.qanunnative.app.data.Extras
 import com.qanunnative.app.data.QanunPrefs
 import com.qanunnative.app.data.Theory
 import com.qanunnative.app.i18n.AppLang
@@ -71,8 +73,13 @@ import com.qanunnative.app.ui.components.SearchField
 import com.qanunnative.app.ui.components.SectionHeading
 import com.qanunnative.app.ui.components.ShapeIcon
 import com.qanunnative.app.ui.components.TagPill
+import com.qanunnative.app.ui.components.TonalPill
 import com.qanunnative.app.ui.theme.QType
 import com.qanunnative.app.ui.theme.Symbol
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -91,10 +98,14 @@ fun MaqamsScreen(
     var selectedCourse by remember { mutableStateOf(-1) }
     var selectedFret by remember { mutableStateOf<Double?>(null) }
     var selectedTabIndex by remember { mutableStateOf(-1) }
+    var rootOverride by remember { mutableStateOf<Double?>(null) }
+    var leverOverrides by remember { mutableStateOf<Map<Int, Int>?>(null) }
+    var activeJins by remember { mutableStateOf(-1) }
     val selected = Theory.scaleById(selectedId) ?: Theory.maqams.first()
     val notation = prefs.notation
-    val notes = remember(selected.id, notation, prefs.a4, AppLang.code) {
-        Theory.scaleNotes(selected, notation = notation, a4 = prefs.a4.toDouble())
+    val effectiveRoot = rootOverride ?: selected.rootPc
+    val notes = remember(selected.id, effectiveRoot, notation, prefs.a4, AppLang.code) {
+        Theory.scaleNotes(selected, rootPc = effectiveRoot, notation = notation, a4 = prefs.a4.toDouble())
     }
     val levers = remember(notes) { Theory.leverStates(notes) }
     val lifted = remember(notes) { Theory.liftedMandals(notes) }
@@ -107,6 +118,9 @@ fun MaqamsScreen(
         selectedCourse = -1
         selectedFret = null
         selectedTabIndex = -1
+        rootOverride = null
+        leverOverrides = null
+        activeJins = -1
         tones.stop()
     }
     BackHandler(enabled = detailOpen) { detailOpen = false }
@@ -137,15 +151,28 @@ fun MaqamsScreen(
                 selectedCourse = selectedCourse,
                 selectedFret = selectedFret,
                 selectedTabIndex = selectedTabIndex,
+                rootPc = effectiveRoot,
+                leverOverrides = leverOverrides,
+                activeJins = activeJins,
                 onSelectCourse = { selectedCourse = it },
                 onSelectFret = { selectedFret = it },
                 onSelectTab = { selectedTabIndex = it },
+                onRootPc = { rootPc ->
+                    rootOverride = rootPc
+                    selectedCourse = -1
+                    leverOverrides = null
+                    tones.stop()
+                },
+                onLeverOverrides = { leverOverrides = it },
+                onActiveJins = { activeJins = it },
                 onBack = { detailOpen = false },
                 onMessage = onMessage,
             )
         } else {
             MaqamIndexPage(
                 prefs = prefs,
+                tones = tones,
+                onMessage = onMessage,
                 query = query,
                 onQuery = { query = it },
                 category = category,
@@ -164,6 +191,8 @@ fun MaqamsScreen(
 @Composable
 private fun MaqamIndexPage(
     prefs: QanunPrefs,
+    tones: TonePlayer,
+    onMessage: (String) -> Unit,
     query: String,
     onQuery: (String) -> Unit,
     category: String,
@@ -202,6 +231,62 @@ private fun MaqamIndexPage(
                     )
                 },
             )
+        }
+
+        item {
+            val daily = remember { Extras.maqamOfDay() }
+            ExpressiveCard(
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                radius = 28.dp,
+                onClick = { onPick(daily.id) },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ShapeIcon(
+                        icon = "today",
+                        size = 46.dp,
+                        iconSize = 23.dp,
+                        containerColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.12f),
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        shape = MaterialShapes.Cookie9Sided,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("MAQAM OF THE DAY", "مقام اليوم"),
+                            style = QType.caption,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.72f),
+                        )
+                        Text(
+                            daily.displayName() + if (AppLang.isArabic) "" else " · ${daily.arabic}",
+                            style = QType.wide(22.sp),
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            daily.localMood(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.78f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    TonalPill(
+                        text = tr("Listen", "استمع"),
+                        onClick = {
+                            val dailyNotes = Theory.scaleNotes(daily, notation = prefs.notation, a4 = prefs.a4.toDouble())
+                            tones.playScale(dailyNotes.map { it.midi }, bpm = 76)
+                            onMessage(tr("Playing %s", "عزف %s", daily.displayName()))
+                        },
+                        icon = "play_arrow",
+                        container = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.12f),
+                        content = MaterialTheme.colorScheme.onTertiaryContainer,
+                        height = 42.dp,
+                    )
+                }
+            }
         }
 
         item {
@@ -404,14 +489,42 @@ private fun MaqamDetailPage(
     selectedCourse: Int,
     selectedFret: Double?,
     selectedTabIndex: Int,
+    rootPc: Double,
+    leverOverrides: Map<Int, Int>?,
+    activeJins: Int,
     onSelectCourse: (Int) -> Unit,
     onSelectFret: (Double?) -> Unit,
     onSelectTab: (Int) -> Unit,
+    onRootPc: (Double) -> Unit,
+    onLeverOverrides: (Map<Int, Int>?) -> Unit,
+    onActiveJins: (Int) -> Unit,
     onBack: () -> Unit,
     onMessage: (String) -> Unit,
 ) {
     val instrument = prefs.instrument
     val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var tabPlaying by remember(selected.id) { mutableStateOf(false) }
+    var tabJob by remember(selected.id) { mutableStateOf<Job?>(null) }
+    val guitarStrings = remember(prefs.guitarTuning) { Extras.guitarStrings(prefs) }
+    val oudStrings = remember(prefs.oudTuning) { Extras.oudStrings(prefs) }
+    val effectiveLifted = leverOverrides ?: lifted
+    val effectiveLevers = remember(leverOverrides, levers) {
+        if (leverOverrides == null) levers
+        else Theory.letterNames.associateWith { letter ->
+            val course = Theory.qanunStrings.firstOrNull { it.letter == letter }
+            val pulled = course?.let { leverOverrides[it.index] } ?: Theory.NATURAL_PULLED
+            (pulled - Theory.NATURAL_PULLED) * 0.5
+        }
+    }
+    val jinsSlice = if (activeJins in 0..1) Extras.jinsNotes(selected, notes, activeJins == 1) else emptyList()
+    val mapHighlight = when {
+        leverOverrides != null -> Theory.qanunStrings.map {
+            (((Theory.soundingMidi(it, effectiveLevers) % 12.0) + 12.0) % 12.0)
+        }.toSet()
+        jinsSlice.isNotEmpty() -> jinsSlice.map { ((it.midi % 12.0) + 12.0) % 12.0 }.toSet()
+        else -> highlighted
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -420,7 +533,12 @@ private fun MaqamDetailPage(
     ) {
         BackPill(
             text = tr("All maqams & scales", "كل المقامات والسلالم"),
-            onClick = onBack,
+            onClick = {
+                tabJob?.cancel()
+                tabPlaying = false
+                tones.stop()
+                onBack()
+            },
         )
         Spacer(Modifier.height(12.dp))
 
@@ -498,7 +616,7 @@ private fun MaqamDetailPage(
                     TagPill(
                         text = tr(
                             "Root %s", "القرار %s",
-                            rootLabel(selected.rootPc, prefs.notation),
+                            rootLabel(rootPc, prefs.notation),
                         ),
                         container = cs.onPrimaryContainer.copy(alpha = 0.14f),
                         content = cs.onPrimaryContainer,
@@ -513,6 +631,32 @@ private fun MaqamDetailPage(
                         container = cs.onPrimaryContainer.copy(alpha = 0.14f),
                         content = cs.onPrimaryContainer,
                     )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        InfoCard {
+            Column {
+                SectionHeading(
+                    title = tr("Root / key", "القرار / المفتاح"),
+                    subtitle = tr(
+                        "Transpose the maqam to another root",
+                        "انقل المقام إلى قرار آخر",
+                    ),
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Extras.rootOptions.forEach { option ->
+                        FilterPill(
+                            label = Extras.rootName(option, prefs.notation),
+                            selected = abs(rootPc - option) < 0.01,
+                            onClick = { onRootPc(option) },
+                        )
+                    }
                 }
             }
         }
@@ -560,8 +704,9 @@ private fun MaqamDetailPage(
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilledPill(
                         text = tr("Play scale", "شغّل السلّم"),
@@ -570,6 +715,17 @@ private fun MaqamDetailPage(
                             onMessage(tr("Playing %s", "عزف %s", selected.displayName()))
                         },
                         icon = "play_arrow",
+                    )
+                    TonalPill(
+                        text = tr("Sayr phrase", "جملة سير"),
+                        onClick = {
+                            val seq = Extras.sayrSequence(selected, notes)
+                            tones.playSequence(seq, bpm = 72, gapFactor = 0.94, volume = 0.25f)
+                            onMessage(tr("Sayr · %s", "سير · %s", selected.displayName()))
+                        },
+                        icon = "auto_awesome",
+                        container = cs.secondaryContainer,
+                        content = cs.onSecondaryContainer,
                     )
                     TagPill(
                         text = tr("%d notes", "%d نغمات", notes.size),
@@ -597,13 +753,30 @@ private fun MaqamDetailPage(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         selected.localJins().forEachIndexed { index, jins ->
+                            val isActive = activeJins == index
                             Surface(
                                 onClick = {
-                                    tones.playTone(notes.first().midi + index * 2.0, 700)
+                                    val next = if (isActive) -1 else index
+                                    onActiveJins(next)
+                                    val slice = Extras.jinsNotes(selected, notes, index == 1)
+                                    if (slice.isNotEmpty()) {
+                                        tones.playSequence(
+                                            Extras.jinsSequence(selected, notes, index == 1),
+                                            bpm = 78, gapFactor = 0.94, volume = 0.26f,
+                                        )
+                                    }
                                     onMessage(jins)
                                 },
-                                color = if (index == 0) cs.secondaryContainer else cs.tertiaryContainer,
-                                contentColor = if (index == 0) cs.onSecondaryContainer else cs.onTertiaryContainer,
+                                color = when {
+                                    isActive -> cs.primary
+                                    index == 0 -> cs.secondaryContainer
+                                    else -> cs.tertiaryContainer
+                                },
+                                contentColor = when {
+                                    isActive -> cs.onPrimary
+                                    index == 0 -> cs.onSecondaryContainer
+                                    else -> cs.onTertiaryContainer
+                                },
                                 shape = CircleShape,
                             ) {
                                 Text(
@@ -628,9 +801,10 @@ private fun MaqamDetailPage(
             },
             subtitle = when (instrument) {
                 Theory.Instrument.QANUN -> tr(
-                    "%d of %d pulled · %s",
-                    "%d من %d مسحوباً · %s",
-                    liftedCount, Theory.mandalTotal, Theory.leverCaption(levers),
+                    "%d of %d pulled · %s%s",
+                    "%d من %d مسحوباً · %s%s",
+                    effectiveLifted.values.sum(), Theory.mandalTotal, Theory.leverCaption(effectiveLevers),
+                    if (leverOverrides != null) tr(" · manual", " · يدوي") else "",
                 )
                 Theory.Instrument.OUD -> tr(
                     "Fretless map · hollow dots are quarter tones between frets",
@@ -644,30 +818,78 @@ private fun MaqamDetailPage(
         )
         Spacer(Modifier.height(8.dp))
         when (instrument) {
-            Theory.Instrument.QANUN -> QanunDiagram(
-                lifted = lifted,
-                leverStates = levers,
-                highlightPitchClasses = highlighted,
-                selectedIndex = selectedCourse,
-                notation = prefs.notation,
-                onPlay = { index ->
-                    onSelectCourse(index)
-                    val course = Theory.qanunStrings[index]
-                    val sounding = Theory.soundingMidi(course, levers)
-                    tones.playTone(sounding, 780)
-                    val alter = levers[course.letter.uppercase()] ?: 0.0
-                    onMessage(
-                        "${course.name}${Theory.accidentalText(alter)} · ${Theory.formatHz(
-                            Theory.frequencyForMidi(sounding, prefs.a4.toDouble())
-                        )}"
-                    )
-                },
-            )
+            Theory.Instrument.QANUN -> Column {
+                QanunDiagram(
+                    lifted = effectiveLifted,
+                    leverStates = effectiveLevers,
+                    highlightPitchClasses = mapHighlight,
+                    selectedIndex = selectedCourse,
+                    notation = prefs.notation,
+                    onPlay = { index ->
+                        onSelectCourse(index)
+                        val course = Theory.qanunStrings[index]
+                        val sounding = Theory.soundingMidi(course, effectiveLevers)
+                        tones.playTone(sounding, 780)
+                        val alter = effectiveLevers[course.letter.uppercase()] ?: 0.0
+                        onMessage(
+                            "${Theory.noteLabel(course.letter, alter, prefs.notation)}${course.octave} · ${Theory.formatHz(
+                                Theory.frequencyForMidi(sounding, prefs.a4.toDouble())
+                            )}"
+                        )
+                    },
+                    onMandalTap = { courseIndex, dotIndex ->
+                        val course = Theory.qanunStrings[courseIndex]
+                        val current = effectiveLifted[courseIndex] ?: Theory.NATURAL_PULLED
+                        val isPulled = dotIndex >= course.mandals - current
+                        val newPulled = if (isPulled) {
+                            (course.mandals - dotIndex - 1).coerceAtLeast(0)
+                        } else {
+                            (course.mandals - dotIndex).coerceAtMost(course.mandals)
+                        }
+                        val next = effectiveLifted.toMutableMap().apply { put(courseIndex, newPulled) }
+                        onLeverOverrides(next)
+                    },
+                )
+                if (leverOverrides != null) {
+                    Spacer(Modifier.height(8.dp))
+                    val matches = remember(effectiveLevers) { Extras.matchScalesForLevers(effectiveLevers) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (matches.isEmpty()) tr("Custom tuning", "دوزان مخصص")
+                                else tr(
+                                    "Matches · %s",
+                                    "يطابق · %s",
+                                    matches.take(4).joinToString(" · ") { it.displayName() },
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = cs.primary,
+                            )
+                            Text(
+                                Theory.leverCaption(effectiveLevers),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                        TonalPill(
+                            text = tr("Reset", "إعادة"),
+                            onClick = { onLeverOverrides(null) },
+                            icon = "restart_alt",
+                            container = cs.surfaceContainerHigh,
+                            content = cs.onSurface,
+                        )
+                    }
+                }
+            }
             Theory.Instrument.OUD -> InfoCard(container = cs.surfaceContainerLow) {
                 Column {
                     FretboardDiagram(
                         instrument = instrument,
-                        highlightPitchClasses = highlighted,
+                        highlightPitchClasses = mapHighlight,
+                        openStrings = oudStrings,
                         onPlay = { midi ->
                             onSelectFret(midi)
                             tones.playTone(midi, 800)
@@ -697,6 +919,8 @@ private fun MaqamDetailPage(
                 Column {
                     GuitarTab(
                         notes = notes,
+                        strings = guitarStrings,
+                        capo = prefs.guitarCapo,
                         selectedIndex = selectedTabIndex,
                         onPlay = { index, tabNote ->
                             onSelectTab(index)
@@ -714,8 +938,34 @@ private fun MaqamDetailPage(
                             )
                         },
                     )
+                    Spacer(Modifier.height(8.dp))
+                    TonalPill(
+                        text = if (tabPlaying) tr("Stop tab", "أوقف التاب") else tr("Play tab", "شغّل التاب"),
+                        onClick = {
+                            if (tabPlaying) {
+                                tabJob?.cancel()
+                                tabPlaying = false
+                                tones.stop()
+                            } else {
+                                tabJob?.cancel()
+                                tabPlaying = true
+                                tabJob = scope.launch {
+                                    for (i in notes.indices) {
+                                        onSelectTab(i)
+                                        onSelectFret(notes[i].midi)
+                                        tones.playTone(notes[i].midi, 420, 0.26f)
+                                        delay(430)
+                                    }
+                                    tabPlaying = false
+                                }
+                            }
+                        },
+                        icon = if (tabPlaying) "stop" else "play_arrow",
+                        container = cs.secondaryContainer,
+                        content = cs.onSecondaryContainer,
+                    )
                     selectedFret?.let { pitch ->
-                        val pos = guitarTabPositionFor(pitch)
+                        val pos = guitarTabPositionFor(pitch, guitarStrings, prefs.guitarCapo)
                         Text(
                             tr(
                                 "Last note: %s · string %s, fret %s · %s",
@@ -733,20 +983,54 @@ private fun MaqamDetailPage(
                 }
             }
         }
+        if (instrument == Theory.Instrument.GUITAR) {
+            val chords = remember(notes) { Extras.suggestedChords(notes) }
+            if (chords.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                InfoCard {
+                    Column {
+                        SectionHeading(
+                            title = tr("Chord ideas · test", "أفكار كوردات · تجريبي"),
+                            subtitle = tr(
+                                "Triads built from this scale — tap to hear",
+                                "ثلاثيات مبنية من هذا السلّم — اضغط للاستماع",
+                            ),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            chords.forEach { chord ->
+                                TonalPill(
+                                    text = chord.label,
+                                    onClick = {
+                                        tones.playChord(chord.midis, 1400, 0.26f)
+                                        onMessage(chord.label)
+                                    },
+                                    container = cs.surfaceContainerHigh,
+                                    content = cs.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             text = when (instrument) {
                 Theory.Instrument.QANUN -> tr(
-                    "The qanun is referenced to C major — every course has four mandals and rests with two pulled (52 in all). Each quarter-tone alteration moves one mandal, and pulled levers light from the outer end, the far-left mandal always last. Tap a course to hear it.",
-                    "القانون مرجعُه دو الكبير — لكل مجموعة أربعة مندلات ترتاح على اثنين مسحوبين (52 في المجموع). كل تغيير بربع الصوت يحرّك مندلاً واحداً، والمندلات المسحوبة تضيء من الطرف الخارجي واليسرى أبعدها دائماً. اضغط على أي مجموعة لسماعها."
+                    "The qanun is referenced to C major — every course has four mandals and rests with two pulled (52 in all). Each quarter-tone alteration moves one mandal, and pulled levers light from the outer end, the far-left mandal always last. Tap a string to hear it, or tap a mandal lever to move it and identify the resulting tuning.",
+                    "القانون مرجعُه دو الكبير — لكل مجموعة أربعة مندلات ترتاح على اثنين مسحوبين (52 في المجموع). كل تغيير بربع الصوت يحرّك مندلاً واحداً، والمندلات المسحوبة تضيء من الطرف الخارجي واليسرى أبعدها دائماً. اضغط على أي وتر لسماعه، أو على أي مندل لتحريكه ومعرفة الدوزان الناتج."
                 )
                 Theory.Instrument.OUD -> tr(
-                    "Oud test map: open tuning C2 F2 A2 D3 G3 C4. The oud is fretless, so quarter-tone degrees sit halfway between the semitone positions as hollow dots. Tap any dot to hear it.",
-                    "خريطة العود التجريبية: الدوزان المفتوح دو2 فا2 لا2 ري3 صول3 دو4. العود بلا دساتين، لذا تقع درجات ربع الصوت في منتصف المسافة بين المواضع بنقاط مجوّفة. اضغط على أي نقطة لسماعها."
+                    "Oud test map: the tuning is chosen in Settings → Instrument. The oud is fretless, so quarter-tone degrees sit halfway between the semitone positions as hollow dots. Tap any dot to hear it.",
+                    "خريطة العود التجريبية: يُختار الدوزان من الإعدادات ← الآلة. العود بلا دساتين، لذا تقع درجات ربع الصوت في منتصف المسافة بين المواضع بنقاط مجوّفة. اضغط على أي نقطة لسماعها."
                 )
                 Theory.Instrument.GUITAR -> tr(
-                    "Guitar tab (test): standard tuning E2 A2 D3 G3 B3 E4, high e on top. Each number is the fret to play on that string; ½ marks a quarter-tone between frets (bend or slide the note), so Arabic maqam quarter tones stay readable on the 12-TET guitar. Tap a number to hear it.",
-                    "تاب الجيتار (تجريبي): الدوزان القياسي مي2 لا2 ري3 صول3 سي3 مي4، والوتر الحاد e في الأعلى. كل رقم هو الدسّانة التي تُعزف على ذلك الوتر؛ و½ تعني ربع صوت بين الدساتين (كسر أو انزلاق للنغمة)، لتبقى أرباع أصوات المقامات العربية مقروءة على الجيتار ذي الاثني عشر نصف تون. اضغط على أي رقم لسماعه."
+                    "Guitar tab (test): tuning and capo are chosen in Settings → Instrument, highest string on top. Each number is the fret to play on that string; ½ marks a quarter-tone between frets (bend or slide the note), so Arabic maqam quarter tones stay readable on the 12-TET guitar. Tap a number to hear it.",
+                    "تاب الجيتار (تجريبي): يُختار الدوزان والكابو من الإعدادات ← الآلة، والوتر الأعلى في الأعلى. كل رقم هو الدسّانة التي تُعزف على ذلك الوتر؛ و½ تعني ربع صوت بين الدساتين (كسر أو انزلاق للنغمة)، لتبقى أرباع أصوات المقامات العربية مقروءة على الجيتار ذي الاثني عشر نصف تون. اضغط على أي رقم لسماعه."
                 )
             },
             style = MaterialTheme.typography.labelSmall,

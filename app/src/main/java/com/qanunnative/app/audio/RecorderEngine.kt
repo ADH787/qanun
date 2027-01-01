@@ -193,9 +193,11 @@ class RecorderEngine(private val context: Context) {
                     val bytes = file.length()
                     val duration = max(0L, (bytes - 44) / 2 * 1000 / 44100)
                     val stamp = SimpleDateFormat("d MMM · HH:mm", Locale.getDefault()).format(Date(file.lastModified()))
+                    val base = file.nameWithoutExtension
+                    val defaultName = base.startsWith("Qanun-") || base.startsWith("Take-")
                     RecordingItem(
                         file = file,
-                        title = tr("Take %s", "تسجيل %s", SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(file.lastModified()))),
+                        title = if (defaultName) tr("Take %s", "تسجيل %s", SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(file.lastModified()))) else base,
                         date = file.lastModified(),
                         durationMs = duration,
                         peaks = readPeaks(file)
@@ -206,6 +208,48 @@ class RecorderEngine(private val context: Context) {
     }
 
     fun delete(item: RecordingItem): Boolean = runCatching { item.file.delete() }.getOrDefault(false)
+
+    /** Rename a take; the file name (sanitised) becomes the displayed title. */
+    fun rename(item: RecordingItem, newTitle: String): Boolean = runCatching {
+        val clean = newTitle.trim().replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_").take(60)
+        if (clean.isBlank()) return false
+        var target = File(folder, "$clean.wav")
+        var n = 2
+        while (target.exists() && target.absolutePath != item.file.absolutePath) {
+            target = File(folder, "$clean ($n).wav"); n++
+        }
+        if (target.absolutePath == item.file.absolutePath) return true
+        item.file.renameTo(target)
+    }.getOrDefault(false)
+
+    /** Trim a take in place between startMs and endMs. */
+    fun trim(item: RecordingItem, startMs: Long, endMs: Long): Boolean = runCatching {
+        val totalSamples = ((item.file.length() - 44L) / 2L).coerceAtLeast(0L)
+        if (totalSamples <= 0L) return false
+        val startSample = (startMs.coerceAtLeast(0L) * 44100L / 1000L).coerceIn(0L, totalSamples - 1L)
+        val endSample = (endMs.coerceAtMost(item.durationMs.coerceAtLeast(1L)) * 44100L / 1000L)
+            .coerceIn(startSample + 1L, totalSamples)
+        if (endSample - startSample < 2205L) return false // at least 50 ms
+        val temp = File(folder, item.file.name + ".trim")
+        RandomAccessFile(item.file, "r").use { input ->
+            RandomAccessFile(temp, "rw").use { out ->
+                out.setLength(0)
+                out.write(ByteArray(44))
+                input.seek(44L + startSample * 2L)
+                var remaining = (endSample - startSample) * 2L
+                val buffer = ByteArray(16 * 1024)
+                while (remaining > 0L) {
+                    val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                    if (read <= 0) break
+                    out.write(buffer, 0, read)
+                    remaining -= read
+                }
+                patchHeader(out, (endSample - startSample) * 2L)
+            }
+        }
+        item.file.delete()
+        temp.renameTo(item.file)
+    }.getOrDefault(false)
 
     private fun readPeaks(file: File): List<Float> {
         val target = 120

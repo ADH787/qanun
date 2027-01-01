@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Qanun</string>
+    <string name="widget_name">Qanun · Maqam of the day</string>
+    <string name="widget_description">Today\'s maqam, with its mood and family. Tap to open Qanun.</string>
 </resources>

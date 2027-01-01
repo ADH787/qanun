@@ -32,9 +32,10 @@ fun FretboardDiagram(
     instrument: Theory.Instrument,
     highlightPitchClasses: Set<Double>,
     modifier: Modifier = Modifier,
+    openStrings: List<Theory.OpenString> = Theory.openStrings(instrument),
     onPlay: (Double) -> Unit = {},
 ) {
-    val strings = Theory.openStrings(instrument).reversed() // high course on top
+    val strings = openStrings.reversed() // high course on top
     val onSurface = MaterialTheme.colorScheme.onSurface
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val primary = MaterialTheme.colorScheme.primary
@@ -48,7 +49,7 @@ fun FretboardDiagram(
         modifier = modifier
             .fillMaxWidth()
             .height(340.dp)
-            .pointerInput(instrument, strings) {
+            .pointerInput(instrument, openStrings) {
                 detectTapGestures { point ->
                     val left = 64.dp.toPx()
                     val right = size.width - 18.dp.toPx()

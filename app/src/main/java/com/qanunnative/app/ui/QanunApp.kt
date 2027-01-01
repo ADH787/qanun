@@ -21,12 +21,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -55,8 +57,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +81,7 @@ import com.qanunnative.app.ui.screens.SettingsScreen
 import com.qanunnative.app.ui.screens.TunerScreen
 import com.qanunnative.app.ui.theme.QanunTheme
 import com.qanunnative.app.ui.theme.Symbol
+import com.qanunnative.app.widget.MaqamWidgetProvider
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -126,13 +131,19 @@ fun QanunApp() {
         }
     }
 
+    LaunchedEffect(prefs.language, prefs.notation) {
+        MaqamWidgetProvider.refresh(context)
+    }
+
     QanunTheme(
         darkTheme = dark,
         dynamicColor = prefs.dynamicColor,
         amoled = amoled,
         arabic = arabic,
     ) {
+        val baseDensity = LocalDensity.current
         CompositionLocalProvider(
+            LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * prefs.fontScale),
             LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
         ) {
             val audio = remember(context) { AppAudio(context) }
@@ -184,7 +195,7 @@ fun QanunApp() {
             ) { innerPadding ->
                 if (settingsOpen) {
                     Box(Modifier.padding(innerPadding).fillMaxSize()) {
-                        SettingsScreen(prefs = prefs, onBack = { settingsOpen = false })
+                        SettingsScreen(prefs = prefs, onBack = { settingsOpen = false }, onMessage = showMessage)
                     }
                 } else {
                     // Content scrolls underneath the floating pill bar; only the
@@ -200,12 +211,16 @@ fun QanunApp() {
                             key = { it },
                         ) { page ->
                             val openSettings = { settingsOpen = true }
-                            when (tabs[page]) {
-                                QanunTab.TUNER -> TunerScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
-                                QanunTab.METRONOME -> MetronomeScreen(audio.metronome, stopSignal, showMessage, openSettings)
-                                QanunTab.MAQAMS -> MaqamsScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
-                                QanunTab.LIBRARY -> LibraryScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
-                                QanunTab.PRACTICE -> PracticeScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                Box(Modifier.fillMaxHeight().widthIn(max = 720.dp).fillMaxWidth()) {
+                                    when (tabs[page]) {
+                                        QanunTab.TUNER -> TunerScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                                        QanunTab.METRONOME -> MetronomeScreen(audio.metronome, stopSignal, showMessage, openSettings)
+                                        QanunTab.MAQAMS -> MaqamsScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                                        QanunTab.LIBRARY -> LibraryScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                                        QanunTab.PRACTICE -> PracticeScreen(prefs, audio.tones, stopSignal, showMessage, openSettings)
+                                    }
+                                }
                             }
                         }
                         BottomPillBar(

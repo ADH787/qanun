@@ -66,11 +66,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.qanunnative.app.audio.PitchFrame
 import com.qanunnative.app.audio.TonePlayer
 import com.qanunnative.app.audio.TunerEngine
+import com.qanunnative.app.data.Extras
 import com.qanunnative.app.data.QanunPrefs
 import com.qanunnative.app.data.Theory
+import com.qanunnative.app.i18n.AppLang
 import com.qanunnative.app.i18n.ltr
 import com.qanunnative.app.i18n.tr
 import com.qanunnative.app.ui.components.ExpressiveCard
+import com.qanunnative.app.ui.components.FilledPill
 import com.qanunnative.app.ui.components.FilterPill
 import com.qanunnative.app.ui.components.InfoCard
 import com.qanunnative.app.ui.components.Ornament
@@ -254,8 +257,64 @@ fun TunerScreen(
             }
         }
     }
+    val instrument = prefs.instrument
+
+    var droneOn by remember { mutableStateOf(false) }
+    var droneRootPc by remember { mutableFloatStateOf(0f) }
+    var droneFifth by remember { mutableStateOf(true) }
+    var wizardActive by remember { mutableStateOf(false) }
+    var wizardIndex by remember { mutableIntStateOf(0) }
+    var wizardDone by remember { mutableStateOf(setOf<Int>()) }
+    var wizardMaqamId by remember { mutableStateOf<String?>(null) }
+    val wizardMaqam = wizardMaqamId?.let { Theory.scaleById(it) }
+    val wizardTargets = remember(
+        instrument, prefs.oudTuning, prefs.guitarTuning, prefs.guitarCapo, prefs.notation,
+        AppLang.code, wizardMaqamId,
+    ) {
+        if (instrument == Theory.Instrument.QANUN) {
+            val states = wizardMaqam?.let { Theory.leverStatesFor(it) }
+            Theory.qanunStrings.map { c ->
+                val alter = states?.get(c.letter.uppercase()) ?: 0.0
+                val midi = c.midi + alter
+                (Theory.noteLabel(c.letter, alter, prefs.notation) + c.octave) to midi
+            }
+        } else {
+            Extras.openStrings(prefs).map { Theory.midiLabel(it.midi, prefs.notation) to it.midi.toDouble() }
+        }
+    }
+    val safeWizardIndex = wizardIndex.coerceIn(0, (wizardTargets.size - 1).coerceAtLeast(0))
+    val currentTarget = wizardTargets.getOrNull(safeWizardIndex)
+    val wizardTunedNow = wizardActive && currentTarget != null && reading.valid &&
+        abs(Theory.centsOff(reading.freq, Theory.frequencyForMidi(currentTarget.second, prefs.a4.toDouble()))) <= 6.0
+    LaunchedEffect(wizardActive, safeWizardIndex, wizardTunedNow, wizardTargets.size) {
+        if (wizardActive && wizardTunedNow) {
+            delay(280)
+            wizardDone = wizardDone + safeWizardIndex
+        }
+    }
+    LaunchedEffect(instrument, prefs.oudTuning, prefs.guitarTuning, prefs.guitarCapo) {
+        wizardActive = false
+        wizardIndex = 0
+        wizardDone = emptySet()
+        wizardMaqamId = null
+    }
+    LaunchedEffect(wizardMaqamId) {
+        wizardIndex = 0
+        wizardDone = emptySet()
+    }
+    LaunchedEffect(droneOn, droneRootPc, droneFifth, prefs.droneLevel) {
+        if (droneOn) tones.startDrone(48.0 + droneRootPc.toDouble(), droneFifth, prefs.droneLevel)
+        else tones.stopDrone()
+    }
+    DisposableEffect(Unit) { onDispose { tones.stopDrone() } }
+
+
     LaunchedEffect(stopSignal) {
-        if (stopSignal > 0) tones.stop()
+        if (stopSignal > 0) {
+            tones.stopAll()
+            droneOn = false
+            wizardActive = false
+        }
     }
 
     val centered = reading.valid && abs(reading.cents) <= 4.5
@@ -281,8 +340,6 @@ fun TunerScreen(
         animationSpec = spring(dampingRatio = 0.45f, stiffness = 260f),
         label = "note pulse",
     )
-    val instrument = prefs.instrument
-
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 132.dp),
@@ -498,17 +555,14 @@ fun TunerScreen(
                                 ),
                                 subtitle = when (instrument) {
                                     Theory.Instrument.QANUN -> tr(
-                                        "Tap a course to hear its reference pitch",
-                                        "اضغط على مجموعة لسماع طبقتها المرجعية"
+                                        "26 courses · tap a course to hear its reference pitch",
+                                        "26 مجموعة · اضغط على مجموعة لسماع طبقتها المرجعية"
                                     )
-                                    Theory.Instrument.OUD -> tr(
-                                        "C2 F2 A2 D3 G3 C4 · tap a string to hear it",
-                                        "دو2 فا2 لا2 ري3 صول3 دو4 · اضغط على وتر لسماعه"
-                                    )
-                                    Theory.Instrument.GUITAR -> tr(
-                                        "Standard E2 A2 D3 G3 B3 E4 · tap a string to hear it",
-                                        "قياسي: مي2 لا2 ري3 صول3 سي3 مي4 · اضغط على وتر لسماعه"
-                                    )
+                                    Theory.Instrument.OUD -> Extras.tuning(Extras.oudTunings, prefs.oudTuning).displayName() +
+                                        " · " + tr("tap a string to hear it", "اضغط على وتر لسماعه")
+                                    Theory.Instrument.GUITAR -> Extras.tuning(Extras.guitarTunings, prefs.guitarTuning).displayName() +
+                                        (if (prefs.guitarCapo > 0) " · " + tr("Capo", "كابو") + " " + prefs.guitarCapo else "") +
+                                        " · " + tr("tap a string to hear it", "اضغط على وتر لسماعه")
                                 },
                             )
                         }
@@ -525,7 +579,7 @@ fun TunerScreen(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Theory.openStrings(instrument).forEach { string ->
+                        Extras.openStrings(prefs).forEach { string ->
                             val label = Theory.midiLabel(string.midi, prefs.notation)
                             TonalPill(
                                 text = label,
@@ -540,6 +594,204 @@ fun TunerScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // Tuning wizard: walk through every open string / course
+        item {
+            InfoCard {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SectionHeading(
+                                title = tr("Tuning wizard", "معالج الدوزان"),
+                                subtitle = tr(
+                                    "Step through each string and tune it in turn",
+                                    "تنقّل بين الأوتار ودوّز كل وتر على حدة",
+                                ),
+                            )
+                        }
+                        TagPill(
+                            text = "${wizardDone.size}/${wizardTargets.size}",
+                            container = MaterialTheme.colorScheme.tertiaryContainer,
+                            content = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
+                    if (instrument == Theory.Instrument.QANUN) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FilterPill(
+                                label = tr("Chromatic", "كروماتيك"),
+                                selected = wizardMaqamId == null,
+                                onClick = { wizardMaqamId = null },
+                            )
+                            Theory.maqams.forEach { m ->
+                                FilterPill(
+                                    label = m.displayName(),
+                                    selected = wizardMaqamId == m.id,
+                                    onClick = { wizardMaqamId = m.id },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (!wizardActive) {
+                        FilledPill(
+                            text = tr("Start tuning", "ابدأ الدوزان"),
+                            onClick = {
+                                wizardIndex = 0
+                                wizardDone = emptySet()
+                                wizardActive = true
+                            },
+                            icon = "tune",
+                        )
+                    } else if (currentTarget != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = tr(
+                                        "String %d of %d",
+                                        "الوتر %d من %d",
+                                        safeWizardIndex + 1, wizardTargets.size,
+                                    ),
+                                    style = QType.caption,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = currentTarget.first,
+                                    style = QType.xwide(34.sp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = tr(
+                                        "Target %s",
+                                        "الهدف %s",
+                                        Theory.formatHz(Theory.frequencyForMidi(currentTarget.second, prefs.a4.toDouble())),
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TagPill(
+                                text = if (wizardTunedNow || safeWizardIndex in wizardDone) {
+                                    tr("In tune", "مضبوط")
+                                } else tr("Listening…", "جارٍ الاستماع…"),
+                                container = if (wizardTunedNow || safeWizardIndex in wizardDone) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                content = if (wizardTunedNow || safeWizardIndex in wizardDone) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TonalPill(
+                                text = tr("Back", "السابق"),
+                                onClick = {
+                                    if (safeWizardIndex > 0) wizardIndex = safeWizardIndex - 1
+                                },
+                                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                content = MaterialTheme.colorScheme.onSurface,
+                            )
+                            TonalPill(
+                                text = tr("Hear", "استمع"),
+                                onClick = {
+                                    tones.playTone(currentTarget.second, 1200, 0.28f)
+                                    onMessage(
+                                        "${
+                                            currentTarget.first
+                                        } · ${Theory.formatHz(Theory.frequencyForMidi(currentTarget.second, prefs.a4.toDouble()))}"
+                                    )
+                                },
+                                icon = "volume_up",
+                                container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                content = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            FilledPill(
+                                text = if (safeWizardIndex >= wizardTargets.lastIndex) {
+                                    tr("Finish", "إنهاء")
+                                } else tr("Next", "التالي"),
+                                onClick = {
+                                    if (safeWizardIndex >= wizardTargets.lastIndex) {
+                                        wizardActive = false
+                                    } else {
+                                        wizardIndex = safeWizardIndex + 1
+                                    }
+                                },
+                                icon = "arrow_forward",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Drone: sustained root + fifth reference tone
+        item {
+            InfoCard {
+                Column {
+                    SectionHeading(
+                        title = tr("Drone", "الدرون"),
+                        subtitle = tr(
+                            "Sustained root and fifth to practise against",
+                            "قرار وخامسة مستمران للتدريب عليهما",
+                        ),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Extras.rootOptions.forEach { root ->
+                            val label = Extras.rootName(root, prefs.notation)
+                            FilterPill(
+                                label = label,
+                                selected = abs(droneRootPc - root.toFloat()) < 0.01f,
+                                onClick = { droneRootPc = root.toFloat() },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilledPill(
+                            text = if (droneOn) tr("Stop drone", "أوقف الدرون") else tr("Start drone", "شغّل الدرون"),
+                            onClick = { droneOn = !droneOn },
+                            icon = if (droneOn) "stop" else "play_arrow",
+                        )
+                        FilterPill(
+                            label = if (droneFifth) tr("Root + fifth", "قرار + خامسة") else tr("Root only", "قرار فقط"),
+                            selected = droneFifth,
+                            onClick = { droneFifth = !droneFifth },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tr(
+                            "Drone volume · %d%%",
+                            "مستوى الدرون · %d%%",
+                            (prefs.droneLevel * 100).roundToInt(),
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Slider(
+                        value = prefs.droneLevel,
+                        onValueChange = { prefs.updateDroneLevel(it) },
+                        valueRange = 0f..1f,
+                    )
                 }
             }
         }

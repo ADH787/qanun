@@ -8,11 +8,12 @@ class AppAudio(context: Context) {
     val metronome = MetronomeEngine(context)
 
     fun stopAll() {
-        tones.stop()
+        tones.stopAll()
         metronome.stop()
     }
 
     fun release() {
+        tones.stopAll()
         tones.release()
         metronome.release()
     }

@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">قانون</string>
+    <string name="widget_name">قانون · مقام اليوم</string>
+    <string name="widget_description">مقام اليوم مع طابعه وعائلته. اضغط لفتح تطبيق قانون.</string>
 </resources>

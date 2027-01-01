@@ -207,7 +207,7 @@ fun FlashcardsScreen(
         } else {
             streak = 0
         }
-        prefs.recordFlashResult(isCorrect, streak)
+        prefs.recordFlashResult(isCorrect, streak, correctLetter)
         stopMic()
         tones.stop()
     }
@@ -219,8 +219,21 @@ fun FlashcardsScreen(
         if (letterIndex >= 0) grade(Theory.letterSemitones[letterIndex])
     }
 
+    fun nextMidi(): Int {
+        val all = naturalMidis(clef)
+        val weak = Theory.letterNames.filter { letter ->
+            val (ok, total) = prefs.flashLetterStats[letter] ?: (0 to 0)
+            total >= 2 && ok.toFloat() / total < 0.7f
+        }
+        if (weak.isNotEmpty() && Random.nextFloat() < 0.55f) {
+            val candidates = all.filter { Theory.spellMidi(it).first in weak }
+            if (candidates.isNotEmpty()) return candidates.random()
+        }
+        return all.random()
+    }
+
     fun nextQuestion() {
-        questionMidi = randomNaturalMidi(clef)
+        questionMidi = nextMidi()
         answered = false
         wasCorrect = null
         pickedLetter = null
@@ -634,8 +647,12 @@ fun FlashcardsScreen(
     }
 }
 
-private fun randomNaturalMidi(clef: String): Int {
+private fun naturalMidis(clef: String): List<Int> {
     val range = if (clef == "bass") 40..60 else 60..81
-    val naturals = range.filter { midi -> midi % 12 in listOf(0, 2, 4, 5, 7, 9, 11) }
+    return range.filter { midi -> midi % 12 in listOf(0, 2, 4, 5, 7, 9, 11) }
+}
+
+private fun randomNaturalMidi(clef: String): Int {
+    val naturals = naturalMidis(clef)
     return naturals[Random.nextInt(naturals.size)]
 }

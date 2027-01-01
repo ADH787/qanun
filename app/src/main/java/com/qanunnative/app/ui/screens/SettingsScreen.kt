@@ -1,6 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 package com.qanunnative.app.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,19 +23,30 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qanunnative.app.BuildConfig
+import com.qanunnative.app.data.BackupManager
+import com.qanunnative.app.data.Extras
 import com.qanunnative.app.data.QanunPrefs
 import com.qanunnative.app.data.ThemeMode
 import com.qanunnative.app.data.Theory
 import com.qanunnative.app.i18n.AppLang
 import com.qanunnative.app.i18n.ltr
 import com.qanunnative.app.i18n.tr
+import com.qanunnative.app.ui.components.ToolRow
+import com.qanunnative.app.widget.MaqamWidgetProvider
 import com.qanunnative.app.ui.components.BackPill
 import com.qanunnative.app.ui.components.CardGroup
 import com.qanunnative.app.ui.components.FilterPill
@@ -45,10 +58,47 @@ import com.qanunnative.app.ui.components.TagPill
 import com.qanunnative.app.ui.components.TonalPill
 import com.qanunnative.app.ui.theme.QType
 import com.qanunnative.app.ui.theme.Symbol
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
+fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit, onMessage: (String) -> Unit) {
+    var glossaryOpen by rememberSaveable { mutableStateOf(false) }
+    if (glossaryOpen) {
+        GlossaryScreen(onBack = { glossaryOpen = false })
+        return
+    }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { BackupManager.backup(context, uri) }
+                onMessage(
+                    result.fold(
+                        onSuccess = { tr("Backed up %d items", "نُسخ %d عنصراً احتياطياً", it) },
+                        onFailure = { tr("Backup failed: %s", "فشل النسخ الاحتياطي: %s", it.message ?: "") },
+                    )
+                )
+            }
+        }
+    }
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val result = withContext(Dispatchers.IO) { BackupManager.restore(context, uri, prefs) }
+                result.onSuccess { MaqamWidgetProvider.refresh(context) }
+                onMessage(
+                    result.fold(
+                        onSuccess = { tr("Restored %d items", "استُعيد %d عنصراً", it) },
+                        onFailure = { tr("Restore failed: %s", "فشل الاستعادة: %s", it.message ?: "") },
+                    )
+                )
+            }
+        }
+    }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -148,6 +198,60 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
                         modifier = Modifier.weight(1f),
                     )
                 }
+                if (prefs.instrument == Theory.Instrument.OUD) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        tr("Oud tuning", "دوزان العود"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Extras.oudTunings.forEach { preset ->
+                            FilterPill(
+                                label = preset.displayName(),
+                                selected = prefs.oudTuning == preset.id,
+                                onClick = { prefs.updateOudTuning(preset.id) },
+                            )
+                        }
+                    }
+                }
+                if (prefs.instrument == Theory.Instrument.GUITAR) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        tr("Guitar tuning", "دوزان الجيتار"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Extras.guitarTunings.forEach { preset ->
+                            FilterPill(
+                                label = preset.displayName(),
+                                selected = prefs.guitarTuning == preset.id,
+                                onClick = { prefs.updateGuitarTuning(preset.id) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tr("Capo · fret %d", "الكابو · الدسّانة %d", prefs.guitarCapo),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Slider(
+                        value = prefs.guitarCapo.toFloat(),
+                        onValueChange = { prefs.updateGuitarCapo(it.roundToInt()) },
+                        valueRange = 0f..7f,
+                        steps = 6,
+                    )
+                }
             }
         }
 
@@ -193,6 +297,57 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
                     tr(
                         "Higher values accept softer, noisier notes and answer after a shorter hold. Lower values require a clearer, longer-held pitch.",
                         "القيم الأعلى تقبل نغمات أهدأ وأكثر ضجيجاً وتجيب بعد ثبات أقصر. القيم الأدنى تتطلب طبقة أوضح وأطول ثباتاً."
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item {
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("Daily practice goal", "هدف التدريب اليومي"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            tr(
+                                "Answered cards, ear questions and dictation per day",
+                                "أسئلة البطاقات والسمع والإملاء المُجابة يومياً",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "${prefs.dailyCount}/${prefs.dailyGoal}",
+                        style = QType.digits(22.sp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(5, 10, 15, 20, 30, 50).forEach { goal ->
+                        FilterPill(
+                            label = "$goal",
+                            selected = prefs.dailyGoal == goal,
+                            onClick = { prefs.updateDailyGoal(goal) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(
+                        "Current streak: %d day(s)",
+                        "التتابع الحالي: %d يوم",
+                        prefs.dailyStreak,
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -296,6 +451,36 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
             }
         }
         item {
+            SettingsCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("Font size", "حجم الخط"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            tr("Scales the whole interface text", "يغيّر حجم نص الواجهة كله"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "${(prefs.fontScale * 100).roundToInt()}%",
+                        style = QType.digits(22.sp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Slider(
+                    value = prefs.fontScale,
+                    onValueChange = { prefs.updateFontScale(it) },
+                    valueRange = 0.85f..1.3f,
+                    steps = 8,
+                )
+            }
+        }
+        item {
             CardGroup {
                 SwitchRow(
                     title = "Material You",
@@ -307,6 +492,57 @@ fun SettingsScreen(prefs: QanunPrefs, onBack: () -> Unit) {
                     checked = prefs.dynamicColor,
                     onCheckedChange = { prefs.updateDynamicColor(it) },
                 )
+            }
+        }
+
+        // Glossary + Backup
+        item { GroupHeader(tr("Reference & data", "المرجع والبيانات")) }
+        item {
+            CardGroup {
+                ToolRow(
+                    title = tr("Arabic music glossary", "معجم الموسيقى العربية"),
+                    summary = tr(
+                        "Maqam, jins, ghammāz, mandal, sayr and more",
+                        "المقام والجنس والغمّاز والمندل والسير وغيرها",
+                    ),
+                    icon = "menu_book",
+                    onClick = { glossaryOpen = true },
+                )
+            }
+        }
+        item {
+            SettingsCard {
+                Text(
+                    tr("Backup & restore", "النسخ الاحتياطي والاستعادة"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    tr(
+                        "Export settings, saved scores and recordings as a zip; restore them on this or another device.",
+                        "صدّر الإعدادات والنوتات المحفوظة والتسجيلات في ملف مضغوط؛ واستعدها على هذا الجهاز أو جهاز آخر.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TonalPill(
+                        text = tr("Back up", "نسخ احتياطي"),
+                        onClick = { backupLauncher.launch("qanun-backup-${System.currentTimeMillis() / 1000}.zip") },
+                        icon = "download",
+                        container = MaterialTheme.colorScheme.primaryContainer,
+                        content = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    TonalPill(
+                        text = tr("Restore", "استعادة"),
+                        onClick = { restoreLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        icon = "upload",
+                        container = MaterialTheme.colorScheme.secondaryContainer,
+                        content = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             }
         }
 
